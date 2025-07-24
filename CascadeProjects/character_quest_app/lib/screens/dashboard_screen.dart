@@ -25,7 +25,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final characterProvider = Provider.of<CharacterProvider>(context, listen: false);
     final gameProvider = Provider.of<GameProvider>(context, listen: false);
     
-    if (authProvider.user != null) {
+    if (authProvider.user != null && characterProvider.character == null) {
+      // キャラクターがまだロードされていない場合のみ初期化
       await characterProvider.initializeCharacterByUserId(authProvider.user!.id);
       await gameProvider.loadData();
     }
@@ -57,21 +58,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
             foregroundColor: Colors.white,
             elevation: 2,
           ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await characterProvider.loadCharacter();
-              await gameProvider.loadData();
-            },
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Character Stats Card
-                        CharacterStatsCard(),
+          body: character == null
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.person_add, size: 64, color: Colors.grey[400]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'キャラクターが作成されていません',
+                      style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'まずはキャラクターを作成してください',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pushNamed(context, '/character-creation');
+                      },
+                      icon: const Icon(Icons.person_add),
+                      label: const Text('キャラクターを作成'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: () async {
+                  final authProvider = Provider.of<AuthProvider>(context, listen: false);
+                  await characterProvider.loadCharacter(authProvider.user?.id ?? '');
+                  await gameProvider.loadData();
+                },
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Character Stats Card
+                            CharacterStatsCard(),
                         const SizedBox(height: 16),
                         
                         // Crystal Inventory
@@ -193,14 +225,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
             leading: const Icon(Icons.casino),
             title: const Text('ガチャ'),
             onTap: () {
-              print('Gacha button tapped');
               Navigator.pop(context);
-              print('Drawer closed, navigating to /gacha');
-              Navigator.pushNamed(context, '/gacha').then((value) {
-                print('Navigation completed');
-              }).catchError((error) {
-                print('Navigation error: $error');
-              });
+              Navigator.pushNamed(context, '/gacha');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.people),
+            title: const Text('キャラクター'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushNamed(context, '/character-collection');
             },
           ),
           const Divider(),

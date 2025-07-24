@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/game_provider.dart';
 import '../providers/character_provider.dart';
+import '../providers/auth_provider.dart';
 import '../services/task_service.dart';
 import '../services/crystal_service.dart';
 import '../models/task.dart';
@@ -52,20 +53,16 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
     try {
       // Provider data
       await context.read<GameProvider>().loadData();
-      await context.read<CharacterProvider>().loadCharacter();
+      
+      // キャラクターがまだ読み込まれていない場合のみ読み込む
+      final characterProvider = context.read<CharacterProvider>();
+      if (characterProvider.character == null) {
+        final authProvider = context.read<AuthProvider>();
+        await characterProvider.loadCharacter(authProvider.user?.id ?? '');
+      }
       
       // Tasks data
-      final results = await Future.wait([
-        _taskService.getTodayTasks(), // 今日の未完了タスク
-        _taskService.getHabits(),
-        _taskService.getTodayCompletedTasks(), // 今日完了したタスク
-      ]);
-      
-      setState(() {
-        _todayTasks = results[0];
-        _habits = results[1];
-        _completedTasks = results[2];
-      });
+      await _loadTasks();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -73,7 +70,34 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+  
+  // タスクのみを再読み込みするメソッド
+  Future<void> _loadTasks() async {
+    try {
+      final results = await Future.wait([
+        _taskService.getTodayTasks(), // 今日の未完了タスク
+        _taskService.getHabits(),
+        _taskService.getTodayCompletedTasks(), // 今日完了したタスク
+      ]);
+      
+      if (mounted) {
+        setState(() {
+          _todayTasks = results[0];
+          _habits = results[1];
+          _completedTasks = results[2];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('タスクの読み込みに失敗しました: $e')),
+        );
+      }
     }
   }
 
@@ -81,6 +105,44 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final characterProvider = context.watch<CharacterProvider>();
     final characterId = characterProvider.character?.id;
+    
+    // キャラクターが存在しない場合
+    if (characterId == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('習慣管理'),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.person_add, size: 64, color: Colors.grey[400]),
+              const SizedBox(height: 16),
+              Text(
+                'キャラクターが作成されていません',
+                style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '習慣管理を始めるには、まずキャラクターを作成してください',
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pushNamed(context, '/character-creation');
+                },
+                icon: const Icon(Icons.person_add),
+                label: const Text('キャラクターを作成'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     
     return Scaffold(
       appBar: AppBar(
@@ -96,11 +158,12 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
       ),
       body: Column(
         children: [
-          // キャラクター表示
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: CharacterDisplayWidget(),
-          ),
+          // キャラクター表示（キャラクターが存在する場合のみ）
+          if (characterProvider.character != null)
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: CharacterDisplayWidget(),
+            ),
           
           // 結晶在庫表示
           if (characterId != null) 
@@ -418,7 +481,16 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
         final characterProvider = context.read<CharacterProvider>();
         final oldLevel = characterProvider.character?.level ?? 1;
         
-        await _loadData();
+        // タスクのみ再読み込み
+        await _loadTasks();
+        
+        // キャラクター情報を更新（経験値が変わっているため）
+        final authProvider = context.read<AuthProvider>();
+        final userId = authProvider.user?.id ?? '';
+        if (userId.isNotEmpty) {
+          // キャラクターをnullにせずに更新
+          await characterProvider.updateCharacterWithoutNull(userId);
+        }
         
         final newLevel = characterProvider.character?.level ?? 1;
         
@@ -521,6 +593,23 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
   }
 
   void _showCreateTaskDialog({bool isHabit = false, bool isToday = false}) {
+    // キャラクターが存在しない場合は何もしない
+    final characterProvider = context.read<CharacterProvider>();
+    if (characterProvider.character == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('キャラクターを作成してください'),
+          action: SnackBarAction(
+            label: '作成',
+            onPressed: () {
+              Navigator.pushNamed(context, '/character-creation');
+            },
+          ),
+        ),
+      );
+      return;
+    }
+    
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
     TaskDifficulty difficulty = TaskDifficulty.normal;
@@ -638,7 +727,7 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
                     isHabit: isHabit, // パラメータに基づいて設定
                   );
                   
-                  await _loadData();
+                  await _loadTasks();
                   
                   if (mounted) {
                     ScaffoldMessenger.of(parentContext).showSnackBar(
@@ -779,7 +868,7 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
               if (confirmed == true) {
                 try {
                   await _taskService.deleteTask(task.id);
-                  await _loadData();
+                  await _loadTasks();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('タスクを削除しました')),
                   );

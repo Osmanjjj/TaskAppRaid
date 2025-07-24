@@ -165,18 +165,7 @@ class _CharacterDisplayWidgetState extends State<CharacterDisplayWidget>
         final character = characterProvider.character;
         
         if (character == null) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  Icon(Icons.person_outline, size: 64, color: Colors.grey),
-                  SizedBox(height: 8),
-                  Text('キャラクターを読み込み中...'),
-                ],
-              ),
-            ),
-          );
+          return const SizedBox.shrink(); // 何も表示しない
         }
 
         return Card(

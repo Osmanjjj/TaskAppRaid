@@ -36,18 +36,30 @@ class _GachaScreenState extends State<GachaScreen> with TickerProviderStateMixin
   }
 
   Future<void> _loadGachaPools() async {
-    final pools = await _gachaService.getGachaPools();
-    setState(() {
-      _gachaPools = pools;
-    });
+    try {
+      final pools = await _gachaService.getGachaPools();
+      if (mounted) {
+        setState(() {
+          _gachaPools = pools;
+        });
+      }
+    } catch (e) {
+      print('Error loading gacha pools: $e');
+    }
   }
 
   Future<void> _loadCollection() async {
     if (_characterId != null) {
-      final collection = await _gachaService.getCharacterCollection(_characterId!);
-      setState(() {
-        _collection = collection;
-      });
+      try {
+        final collection = await _gachaService.getCharacterCollection(_characterId!);
+        if (mounted) {
+          setState(() {
+            _collection = collection;
+          });
+        }
+      } catch (e) {
+        print('Error loading collection: $e');
+      }
     }
   }
 
@@ -80,6 +92,15 @@ class _GachaScreenState extends State<GachaScreen> with TickerProviderStateMixin
       appBar: AppBar(
         title: const Text('ガチャ'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.people),
+            tooltip: 'キャラクターコレクション',
+            onPressed: () {
+              Navigator.pushNamed(context, '/character-collection');
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           tabs: const [

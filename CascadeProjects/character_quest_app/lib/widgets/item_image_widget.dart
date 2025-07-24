@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/item.dart';
 import 'item_placeholder_painter.dart';
+import 'character_placeholder_painter.dart';
 
 class ItemImageWidget extends StatelessWidget {
   final Item item;
@@ -44,10 +45,15 @@ class ItemImageWidget extends StatelessWidget {
                     width: size * 0.9,
                     height: size * 0.9,
                     child: CustomPaint(
-                      painter: ItemPlaceholderPainter(
-                        item: item,
-                        backgroundColor: Colors.transparent,
-                      ),
+                      painter: item.isCharacter
+                          ? CharacterPlaceholderPainter(
+                              character: item,
+                              backgroundColor: Colors.transparent,
+                            )
+                          : ItemPlaceholderPainter(
+                              item: item,
+                              backgroundColor: Colors.transparent,
+                            ),
                     ),
                   ),
                 ),

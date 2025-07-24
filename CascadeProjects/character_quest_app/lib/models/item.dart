@@ -24,6 +24,8 @@ class Item {
   final String? colorHex;
   final String? imageUrl;
   final Map<String, dynamic>? effects;
+  final bool isCharacter;
+  final Map<String, dynamic>? characterStats;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -37,27 +39,37 @@ class Item {
     this.colorHex,
     this.imageUrl,
     this.effects,
+    this.isCharacter = false,
+    this.characterStats,
     required this.createdAt,
     required this.updatedAt,
   });
 
   factory Item.fromJson(Map<String, dynamic> json) {
     return Item(
-      id: json['id'],
-      name: json['name'],
+      id: json['id'] ?? '',
+      name: json['name'] ?? 'Unknown Item',
       description: json['description'],
       itemType: ItemType.values.firstWhere(
-        (e) => e.toString().split('.').last == json['item_type'],
+        (e) => e.toString().split('.').last == (json['item_type'] ?? 'avatar'),
+        orElse: () => ItemType.avatar,
       ),
       rarity: ItemRarity.values.firstWhere(
-        (e) => e.toString().split('.').last == json['rarity'],
+        (e) => e.toString().split('.').last == (json['rarity'] ?? 'common'),
+        orElse: () => ItemRarity.common,
       ),
       iconName: json['icon'],
       colorHex: json['color'],
       imageUrl: json['image_url'],
       effects: json['effects'] as Map<String, dynamic>?,
-      createdAt: DateTime.parse(json['created_at']),
-      updatedAt: DateTime.parse(json['updated_at']),
+      isCharacter: json['is_character'] ?? false,
+      characterStats: json['character_stats'] as Map<String, dynamic>?,
+      createdAt: json['created_at'] != null 
+          ? DateTime.parse(json['created_at']) 
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null 
+          ? DateTime.parse(json['updated_at']) 
+          : DateTime.now(),
     );
   }
 
@@ -72,6 +84,8 @@ class Item {
       'color': colorHex,
       'image_url': imageUrl,
       'effects': effects,
+      'is_character': isCharacter,
+      'character_stats': characterStats,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };

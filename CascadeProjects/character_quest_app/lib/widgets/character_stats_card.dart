@@ -12,14 +12,7 @@ class CharacterStatsCard extends StatelessWidget {
         final character = characterProvider.character;
         
         if (character == null) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Center(
-                child: Text('キャラクター情報を読み込み中...'),
-              ),
-            ),
-          );
+          return const SizedBox.shrink(); // 何も表示しない
         }
 
         return Card(

@@ -50,6 +50,90 @@ class CharacterService {
     }
   }
 
+  /// Create a new character
+  Future<Character?> createCharacter({
+    required String userId,
+    required String name,
+    String? characterClass,
+  }) async {
+    try {
+      // Set initial stats based on class
+      Map<String, int> initialStats = {
+        'level': 1,
+        'experience': 0,
+        'health': 100,
+        'attack': 10,
+        'defense': 10,
+        'battle_points': 0,
+        'stamina': 100,
+        'max_stamina': 100,
+        'total_crystals_earned': 0,
+        'consecutive_days': 0,
+      };
+
+      // Adjust stats based on class
+      switch (characterClass?.toLowerCase()) {
+        case '戦士':
+          initialStats['health'] = 120;
+          initialStats['attack'] = 25;
+          initialStats['defense'] = 30;
+          break;
+        case '魔法使い':
+          initialStats['health'] = 80;
+          initialStats['attack'] = 35;
+          initialStats['defense'] = 15;
+          break;
+        case '盗賊':
+          initialStats['health'] = 90;
+          initialStats['attack'] = 30;
+          initialStats['defense'] = 20;
+          break;
+        case '聖職者':
+          initialStats['health'] = 100;
+          initialStats['attack'] = 20;
+          initialStats['defense'] = 25;
+          break;
+      }
+
+      final response = await _supabase
+          .from('characters')
+          .insert({
+            'user_id': userId,
+            'name': name,
+            ...initialStats,
+            'last_activity_date': DateTime.now().toIso8601String(),
+          })
+          .select()
+          .single();
+
+      return Character(
+        id: response['id'],
+        name: response['name'],
+        level: response['level'],
+        experience: response['experience'],
+        health: response['health'],
+        attack: response['attack'],
+        defense: response['defense'],
+        avatarUrl: response['avatar_url'],
+        createdAt: DateTime.parse(response['created_at']),
+        updatedAt: DateTime.parse(response['updated_at']),
+        battlePoints: response['battle_points'],
+        stamina: response['stamina'],
+        maxStamina: response['max_stamina'],
+        guildId: response['guild_id'],
+        mentorId: response['mentor_id'],
+        totalCrystalsEarned: response['total_crystals_earned'],
+        consecutiveDays: response['consecutive_days'],
+        lastActivityDate: DateTime.parse(response['last_activity_date']),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error creating character: $e');
+      }
+      return null;
+    }
+  }
+
   /// Get character by ID
   Future<Character?> getCharacterById(String characterId) async {
     try {

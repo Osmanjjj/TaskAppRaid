@@ -175,8 +175,11 @@ class CharacterProvider extends ChangeNotifier {
 
   /// Load mentorship relationships
   Future<void> _loadMentorships(String characterId) async {
-    _mentorships = await _mentorService.getCharacterMentorships(characterId);
-    _mentorStats = await _mentorService.getMentorStats(characterId);
+    // TODO: Enable when mentor tables are created in database
+    // _mentorships = await _mentorService.getCharacterMentorships(characterId);
+    // _mentorStats = await _mentorService.getMentorStats(characterId);
+    _mentorships = [];
+    _mentorStats = null;
     notifyListeners();
   }
 
@@ -390,6 +393,31 @@ class CharacterProvider extends ChangeNotifier {
     _previousLevel = null;
     _newLevel = null;
   }
+  
+  /// キャラクター情報を更新（nullにせずに）
+  Future<void> updateCharacterWithoutNull(String userId) async {
+    try {
+      final updatedCharacter = await _characterService.getUserCharacter(userId);
+      if (updatedCharacter != null && _character != null) {
+        final oldLevel = _character!.level;
+        
+        // キャラクターデータを更新
+        _character = updatedCharacter;
+        
+        // レベルアップをチェック
+        if (updatedCharacter.level > oldLevel) {
+          _hasLeveledUp = true;
+          _previousLevel = oldLevel;
+          _newLevel = updatedCharacter.level;
+          print('🎉 Level Up detected! $oldLevel → ${updatedCharacter.level}');
+        }
+        
+        notifyListeners();
+      }
+    } catch (e) {
+      print('Error updating character: $e');
+    }
+  }
 
   /// Get subscription display info
   String getSubscriptionDisplayText() {
@@ -421,17 +449,20 @@ class CharacterProvider extends ChangeNotifier {
   }
 
   /// Load character data
-  Future<void> loadCharacter() async {
+  Future<void> loadCharacter(String userId) async {
     _setLoading(true);
     try {
-      // Mock character loading - replace with actual implementation
-      await Future.delayed(const Duration(milliseconds: 500));
-      // Load character, subscriptions, mentorships, etc.
-      // Mock loading subscriptions and mentorships
-      await Future.delayed(const Duration(milliseconds: 300));
-      // Replace with actual service calls when implemented
+      if (userId.isNotEmpty) {
+        // Load character by user ID
+        await initializeCharacterByUserId(userId);
+      } else {
+        _setError('ユーザーIDが無効です');
+      }
     } catch (e) {
       _setError('Failed to load character: $e');
+      if (kDebugMode) {
+        print('Error loading character: $e');
+      }
     } finally {
       _setLoading(false);
     }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../screens/screens.dart';
 import '../screens/settings_screen.dart';
+import '../screens/character_collection_screen.dart';
 import '../widgets/auth_guard.dart';
+import '../widgets/character_guard.dart';
 
 class AppRouter {
   static const String dashboard = '/';
@@ -9,29 +11,68 @@ class AppRouter {
   static const String events = '/events';
   static const String guilds = '/guilds';
   static const String gacha = '/gacha';
+  static const String characterCollection = '/character-collection';
   static const String mentor = '/mentor';
   static const String profile = '/profile';
 
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
       case dashboard:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: DashboardScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: DashboardScreen()),
+          ),
+        );
       case habits:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: HabitsScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: HabitsScreen()),
+          ),
+        );
       case events:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: EventsScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: EventsScreen()),
+          ),
+        );
       case guilds:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: GuildsScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: GuildsScreen()),
+          ),
+        );
       case gacha:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: GachaScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: GachaScreen()),
+          ),
+        );
+      case characterCollection:
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: CharacterCollectionScreen()),
+          ),
+        );
       case mentor:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: MentorScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: MentorScreen()),
+          ),
+        );
       case profile:
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: ProfileScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: ProfileScreen()),
+          ),
+        );
       case '/auth':
         return MaterialPageRoute(builder: (_) => const AuthScreen());
       case '/settings':
-        return MaterialPageRoute(builder: (_) => const AuthGuard(child: SettingsScreen()));
+        return MaterialPageRoute(
+          builder: (_) => const AuthGuard(
+            child: CharacterGuard(child: SettingsScreen()),
+          ),
+        );
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(

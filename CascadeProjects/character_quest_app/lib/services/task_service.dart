@@ -452,6 +452,7 @@ class TaskService {
           .insert({
             'user_id': userId,
             'name': displayName,
+            'character_class': 'warrior', // デフォルトクラスを追加
             'level': 1,
             'experience': 0,
             'health': 100,

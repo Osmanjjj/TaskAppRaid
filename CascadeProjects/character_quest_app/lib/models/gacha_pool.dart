@@ -28,12 +28,13 @@ class GachaPool {
       id: json['id'],
       name: json['name'],
       description: json['description'],
-      crystalType: json['crystal_type'],
-      crystalCost: json['crystal_cost'],
-      pullCount: json['pull_count'],
-      guaranteedRarity: json['guaranteed_rarity'] != null
+      crystalType: json['cost_crystal_type'] ?? 'blue',
+      crystalCost: json['cost_amount'] ?? 10,
+      pullCount: 1,
+      guaranteedRarity: json['guarantee_type'] != null
           ? ItemRarity.values.firstWhere(
-              (e) => e.toString().split('.').last == json['guaranteed_rarity'],
+              (e) => e.toString().split('.').last == json['guarantee_type'],
+              orElse: () => ItemRarity.common,
             )
           : null,
       isActive: json['is_active'] ?? true,

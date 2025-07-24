@@ -19,14 +19,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('プロフィール'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
-      body: Consumer<CharacterProvider>(
-        builder: (context, characterProvider, child) {
+      body: Consumer2<CharacterProvider, AuthProvider>(
+        builder: (context, characterProvider, authProvider, child) {
           if (characterProvider.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
           return RefreshIndicator(
-            onRefresh: () => characterProvider.loadCharacter(),
+            onRefresh: () async {
+              final userId = authProvider.user?.id;
+              if (userId != null) {
+                await characterProvider.loadCharacter(userId);
+              }
+            },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16.0),

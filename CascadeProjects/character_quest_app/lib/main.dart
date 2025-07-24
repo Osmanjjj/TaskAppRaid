@@ -6,6 +6,7 @@ import 'providers/character_provider.dart';
 import 'providers/game_provider.dart';
 import 'screens/dashboard_screen.dart';
 import 'widgets/auth_guard.dart';
+import 'widgets/character_guard.dart';
 import 'services/supabase_service.dart';
 import 'navigation/app_router.dart';
 
@@ -31,7 +32,11 @@ class CharacterQuestApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Character Quest',
-        home: const AuthGuard(child: DashboardScreen()),
+        home: const AuthGuard(
+          child: CharacterGuard(
+            child: DashboardScreen(),
+          ),
+        ),
         onGenerateRoute: AppRouter.generateRoute,
         navigatorKey: AppNavigator.navigatorKey,
         theme: ThemeData(

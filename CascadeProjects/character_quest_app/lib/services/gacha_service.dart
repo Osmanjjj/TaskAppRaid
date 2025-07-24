@@ -14,7 +14,7 @@ class GachaService {
           .from('gacha_pools')
           .select()
           .eq('is_active', true)
-          .order('crystal_cost');
+          .order('cost_amount');
 
       final List<dynamic> data = response as List<dynamic>;
       return data.map((json) => GachaPool.fromJson(json)).toList();
@@ -57,7 +57,7 @@ class GachaService {
           .from('character_inventory')
           .select('*, item:items(*)')
           .eq('character_id', characterId)
-          .order('obtained_at', ascending: false);
+          .order('acquired_at', ascending: false);
 
       final List<dynamic> data = response as List<dynamic>;
       return data.map((json) => InventoryItem.fromJson(json)).toList();
@@ -89,7 +89,27 @@ class GachaService {
         };
       }
 
-      return response;
+      // Handle if response is a List (single row result)
+      if (response is List && response.isNotEmpty) {
+        final row = response[0];
+        return {
+          'owned_items': row['owned_items'] ?? [],
+          'all_items': row['all_items'] ?? [],
+        };
+      }
+
+      // Handle if response is already a Map
+      if (response is Map<String, dynamic>) {
+        return {
+          'owned_items': response['owned_items'] ?? [],
+          'all_items': response['all_items'] ?? [],
+        };
+      }
+
+      return {
+        'owned_items': [],
+        'all_items': [],
+      };
     } catch (e) {
       print('Error fetching collection: $e');
       return {
