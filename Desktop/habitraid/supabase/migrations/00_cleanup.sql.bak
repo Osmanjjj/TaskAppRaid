@@ -1,0 +1,31 @@
+-- 既存のオブジェクトをクリーンアップ（新規プロジェクトなので不要かもしれませんが念のため）
+DROP TABLE IF EXISTS cheers CASCADE;
+DROP TABLE IF EXISTS friendships CASCADE;
+DROP TABLE IF EXISTS guild_quests CASCADE;
+DROP TABLE IF EXISTS guild_members CASCADE;
+DROP TABLE IF EXISTS guilds CASCADE;
+DROP TABLE IF EXISTS battle_participants CASCADE;
+DROP TABLE IF EXISTS raid_battles CASCADE;
+DROP TABLE IF EXISTS user_characters CASCADE;
+DROP TABLE IF EXISTS characters CASCADE;
+DROP TABLE IF EXISTS crystal_inventory CASCADE;
+DROP TABLE IF EXISTS gacha_pools CASCADE;
+DROP TABLE IF EXISTS battle_points CASCADE;
+DROP TABLE IF EXISTS habit_logs CASCADE;
+DROP TABLE IF EXISTS habits CASCADE;
+DROP TABLE IF EXISTS subscriptions CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+
+-- 既存の関数を削除
+DROP FUNCTION IF EXISTS initialize_user CASCADE;
+DROP FUNCTION IF EXISTS calculate_habit_points CASCADE;
+DROP FUNCTION IF EXISTS complete_habit CASCADE;
+DROP FUNCTION IF EXISTS attack_raid CASCADE;
+DROP FUNCTION IF EXISTS perform_gacha CASCADE;
+DROP FUNCTION IF EXISTS get_user_info CASCADE;
+DROP FUNCTION IF EXISTS get_current_raid CASCADE;
+DROP FUNCTION IF EXISTS handle_new_user CASCADE;
+
+-- 既存のトリガーを削除
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+DROP TRIGGER IF EXISTS on_user_created ON users;
