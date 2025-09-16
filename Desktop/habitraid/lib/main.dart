@@ -6,7 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'services/database_helper.dart';
-import 'theme/app_theme.dart';
+import 'theme/app_theme_v2.dart';
 // import 'services/revenue_cat_service.dart'; // 一時的に無効化
 // import 'services/analytics_service.dart'; // 一時的に無効化
 
@@ -54,8 +54,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'HabitRaid',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(),
-      darkTheme: AppTheme.darkTheme(),
+      theme: AppThemeV2.lightTheme,
+      darkTheme: AppThemeV2.darkTheme,
       themeMode: ThemeMode.light,
       home: const AuthWrapper(),
     );

@@ -1,128 +1,140 @@
 # HabitRaid - ゲーミフィケーション習慣管理アプリ
 
 ## 概要
-HabitRaidは、RPG要素を取り入れた習慣管理アプリです。習慣を達成することでキャラクターを成長させ、仲間と協力してレイドバトルに挑戦できます。
+HabitRaidは、習慣形成をRPGゲームの要素と組み合わせた革新的なモバイルアプリケーションです。ユーザーは日々の習慣を完了することで経験値を獲得し、キャラクターを成長させながら楽しく習慣を身につけることができます。
 
 ## 主な機能
 
-### 🎮 ゲーム要素
-- **キャラクター育成**: レベルアップ、ステータス成長
-- **インベントリシステム**: アイテム収集と装備管理
-- **ガチャシステム**: クリスタルを使用した報酬獲得
-- **レイドバトル**: リアルタイム協力バトル
-- **ギルドシステム**: 仲間との協力プレイ
+### ✅ 実装済み機能
 
-### 📱 習慣管理
-- **習慣トラッキング**: 日々の習慣を記録
-- **ストリークシステム**: 連続達成ボーナス
-- **リマインダー**: プッシュ通知による習慣実行の促進
-- **統計分析**: 進捗の可視化
+#### 1. 基本機能
+- **ユーザー認証**: Supabase Authを使用したセキュアな認証システム
+- **習慣管理**: 習慣の作成、編集、削除、完了機能
+- **キャラクターシステム**: レベルアップと経験値システム
 
-### 👥 ソーシャル機能
-- **フレンドシステム**: フレンドコードで友達を追加
-- **相互サポート**: 友達への応援機能
-- **ランキング**: グローバル/フレンドランキング
+#### 2. ゲーミフィケーション機能
+- **ガチャシステム**: クリスタルを使用したアイテム獲得
+- **インベントリ管理**: 獲得したアイテムの管理と装備
+- **レイドバトル**: フレンドと協力してボスを倒す
+- **ストリークシステム**: 連続達成日数の追跡
 
-## セットアップ
+#### 3. ソーシャル機能
+- **フレンドシステム**: フレンドコードによる友達追加
+- **フレンドサポート**: 友達への応援機能
+- **ギルドシステム**: プレイヤー同士のコミュニティ
 
-### 必要環境
-- Flutter 3.0以上
-- Dart 3.0以上
-- iOS 14.0以上 / Android API 21以上
+#### 4. その他の機能
+- **実績システム**: 様々な達成条件によるバッジ獲得
+- **スタミナシステム**: 時間経過による回復
+- **イベントシステム**: 期間限定イベントのサポート
+- **サブスクリプション**: プレミアム機能へのアクセス
+
+### 🔧 技術的な実装
+- **パフォーマンス最適化**: デバウンス、スロットル、キャッシュ機能
+- **エラーハンドリング**: 包括的なエラー処理システム
+- **テーマシステム**: Material Design 3準拠のモダンUI
+- **テストコード**: ユニットテスト、ウィジェットテスト、統合テスト
+
+## 技術スタック
+
+- **フロントエンド**: Flutter 3.32.5
+- **バックエンド**: Supabase (PostgreSQL, Auth, Realtime)
+- **状態管理**: Provider
+- **UI/UX**: Material Design 3, Flutter Animate
+- **その他**: 
+  - RevenueCat (課金システム)
+  - Flutter Local Notifications (通知)
+  - Google Fonts (フォント)
+
+## セットアップ方法
+
+### 必要な環境
+- Flutter SDK 3.32.5以上
+- Dart SDK 3.8.1以上
+- Xcode (iOS開発用)
+- Android Studio (Android開発用)
+- Supabase アカウント
 
 ### インストール手順
 
 1. リポジトリをクローン
 ```bash
 git clone https://github.com/Osmanjjj/TaskAppRaid.git
-cd TaskAppRaid
+cd habitraid
 ```
 
-2. 環境変数の設定
-```bash
-cp .env.example .env
-# .envファイルを編集して、必要な環境変数を設定
-```
-
-3. 依存関係のインストール
+2. 依存関係をインストール
 ```bash
 flutter pub get
 ```
 
-4. iOS向けの設定（macOSのみ）
+3. 環境変数を設定
+`.env`ファイルを作成し、以下の内容を追加:
+```env
+SUPABASE_URL=your_supabase_url
+SUPABASE_ANON_KEY=your_supabase_anon_key
+REVENUECAT_API_KEY_IOS=your_revenuecat_ios_key
+REVENUECAT_API_KEY_ANDROID=your_revenuecat_android_key
+```
+
+4. iOS向けの設定 (Mac必須)
 ```bash
 cd ios
 pod install
 cd ..
 ```
 
-5. アプリの実行
+5. アプリを実行
 ```bash
 flutter run
 ```
 
-## 環境変数
+## データベーススキーマ
 
-`.env.example`を`.env`にコピーして、以下の環境変数を設定してください：
+主要なテーブル:
+- `users`: ユーザー情報
+- `characters`: キャラクター情報
+- `habits`: 習慣データ
+- `habit_logs`: 習慣完了履歴
+- `inventory_items`: インベントリアイテム
+- `achievements`: 実績情報
+- `friendships`: フレンド関係
+- `raid_battles`: レイドバトル情報
+- `guilds`: ギルド情報
 
-- `SUPABASE_URL`: SupabaseプロジェクトのURL
-- `SUPABASE_ANON_KEY`: Supabaseの匿名キー
-- `SUPABASE_ACCESS_TOKEN`: Supabaseアクセストークン
+## テスト
 
-## データベース構造
-
-### 主要テーブル
-- `users` - ユーザー情報
-- `habits` - 習慣
-- `habit_logs` - 習慣完了記録
-- `characters` - キャラクターマスター
-- `user_characters` - ユーザー所持キャラクター
-- `raid_battles` - レイドバトル
-- `battle_participants` - バトル参加記録
-- `crystal_inventory` - 結晶インベントリ
-- `battle_points` - バトルポイント
-- `gacha_pools` - ガチャプール
-- `guilds` - ギルド
-- `subscriptions` - サブスクリプション
-
-### 主要RPC関数
-- `initialize_user()` - 新規ユーザー初期化
-- `complete_habit(user_id, habit_id)` - 習慣完了処理
-- `attack_raid(user_id, raid_id, character_id, skill_type)` - レイド攻撃
-- `perform_gacha(user_id, pool_id, count)` - ガチャ実行
-- `get_user_info(user_id)` - ユーザー情報取得
-- `get_current_raid()` - 現在のレイド情報取得
-
-## 開発
-
-### コマンド
-
+テストの実行:
 ```bash
-# テストの実行
+# すべてのテストを実行
 flutter test
 
-# ビルド（iOS）
-flutter build ios
-
-# ビルド（Android）
-flutter build apk
+# 特定のテストを実行
+flutter test test/models/habit_test.dart
 ```
 
-## セキュリティ
+## 今後の開発予定
 
-- 環境変数は`.env`ファイルで管理し、リポジトリには含めない
-- APIキーや認証情報は絶対にコミットしない
-- `.gitignore`で機密ファイルを除外
-- 本番環境では適切なRLSポリシーを設定
-
-## ライセンス
-
-MIT License
+- [ ] プッシュ通知の完全実装
+- [ ] オフラインモード対応
+- [ ] 多言語対応
+- [ ] ダークモードの改善
+- [ ] アニメーション効果の追加
+- [ ] パフォーマンスの更なる最適化
 
 ## 貢献
 
-プルリクエストを歓迎します。大きな変更の場合は、まずissueを開いて変更内容を議論してください。
+プルリクエストは歓迎します。大きな変更の場合は、まずissueを開いて変更内容を議論してください。
 
-## サポート
+## ライセンス
 
-問題や質問がある場合は、GitHubのIssuesセクションで報告してください
+このプロジェクトは非公開プロジェクトです。無断での使用・複製を禁止します。
+
+## お問い合わせ
+
+質問や提案がある場合は、GitHubのissueを作成してください。
+
+---
+
+**開発者**: HabitRaid Development Team  
+**最終更新**: 2025年1月
