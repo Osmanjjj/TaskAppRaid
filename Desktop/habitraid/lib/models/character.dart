@@ -87,6 +87,8 @@ class Character {
   final bool isStarter;
   final DateTime createdAt;
   final DateTime? updatedAt;
+  final int level; // Added for premium widget
+  final String characterClass; // Added for premium widget ('Warrior', 'Mage', 'Rogue')
 
   Character({
     required this.id,
@@ -105,6 +107,8 @@ class Character {
     required this.isStarter,
     required this.createdAt,
     this.updatedAt,
+    this.level = 1,
+    this.characterClass = 'Warrior',
   });
 
   // ヘルパープロパティ
@@ -213,7 +217,25 @@ class Character {
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'])
           : null,
+      level: json['level'] ?? 1,
+      characterClass: json['character_class'] ?? _getClassByElement(json['element']),
     );
+  }
+
+  static String _getClassByElement(String? element) {
+    switch (element) {
+      case 'fire':
+      case 'earth':
+        return 'Warrior';
+      case 'water':
+      case 'light':
+      case 'dark':
+        return 'Mage';
+      case 'wind':
+        return 'Rogue';
+      default:
+        return 'Warrior';
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -233,6 +255,8 @@ class Character {
         'is_starter': isStarter,
         'created_at': createdAt.toIso8601String(),
         if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
+        'level': level,
+        'character_class': characterClass,
       };
 
   

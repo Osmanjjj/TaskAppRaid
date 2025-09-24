@@ -153,7 +153,7 @@ class _LevelUpAnimationState extends State<LevelUpAnimation>
                 final distance = particle.speed * _particleAnimation.value;
                 final x = math.cos(particle.angle) * distance;
                 final y = math.sin(particle.angle) * distance;
-                final opacity = (1.0 - _particleAnimation.value) * _fadeAnimation.value;
+                final opacity = ((1.0 - _particleAnimation.value) * _fadeAnimation.value).clamp(0.0, 1.0);
                 
                 return Positioned(
                   left: MediaQuery.of(context).size.width / 2 + x - particle.size / 2,

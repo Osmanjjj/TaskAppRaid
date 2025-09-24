@@ -11,6 +11,7 @@ class GameTheme {
   static const Color mysticGreen = Color(0xFF00FF88);
   static const Color cosmicPurple = Color(0xFF7B2FBF);
   static const Color shadowBlack = Color(0xFF0A0E27);
+  static const Color darkBackground = Color(0xFF0A0E27);
   
   // レアリティカラー
   static const Color rarityCommon = Color(0xFFB0BEC5);

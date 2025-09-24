@@ -380,7 +380,7 @@ class PixelCharacterPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(size.width / 2, size.height / 2),
         radius,
-        paint..color = paint.color.withOpacity(0.3 - (i * 0.1)),
+        paint..color = paint.color.withOpacity((0.3 - (i * 0.1)).clamp(0.0, 1.0)),
       );
     }
   }

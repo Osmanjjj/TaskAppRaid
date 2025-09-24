@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/chat.dart';
 import '../services/chat_service.dart';
 import 'chat_screen.dart';
+import 'enhanced_chat_screen.dart';
 import 'package:intl/intl.dart';
 
 class ChatListScreen extends StatefulWidget {
@@ -118,7 +119,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => ChatScreen(channel: channel),
+            builder: (context) => EnhancedChatScreen(channelId: channel.id, channelName: channel.name),
           ),
         );
       },

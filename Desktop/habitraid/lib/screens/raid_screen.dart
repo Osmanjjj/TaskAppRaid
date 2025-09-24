@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/raid.dart';
 import '../widgets/raid_battle_widget.dart';
+import '../widgets/epic_raid_boss_widget.dart';
+import '../theme/game_theme.dart';
+import 'raid_battle_screen.dart';
 
 class RaidScreen extends StatefulWidget {
   const RaidScreen({super.key});
@@ -42,14 +45,14 @@ class _RaidScreenState extends State<RaidScreen>
           id: '1',
           bossId: 'boss1',
           bossName: '古代のドラゴン',
-          difficulty: 'normal',
-          totalHp: 50000,
-          currentHp: 35000,
+          difficulty: 'legendary',
+          totalHp: 100000,
+          currentHp: 75000,
           startTime: DateTime.now().subtract(const Duration(minutes: 30)),
           endTime: DateTime.now().add(const Duration(minutes: 90)),
           status: 'active',
           participantCount: 45,
-          totalDamage: 15000,
+          totalDamage: 25000,
           createdAt: DateTime.now().subtract(const Duration(hours: 1)),
           updatedAt: DateTime.now(),
         ),
@@ -57,14 +60,29 @@ class _RaidScreenState extends State<RaidScreen>
           id: '2',
           bossId: 'boss2',
           bossName: '氷の魔王',
-          difficulty: 'hard',
+          difficulty: 'epic',
           totalHp: 75000,
+          currentHp: 30000,
+          startTime: DateTime.now().subtract(const Duration(minutes: 45)),
+          endTime: DateTime.now().add(const Duration(minutes: 75)),
+          status: 'active',
+          participantCount: 82,
+          totalDamage: 45000,
+          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+          updatedAt: DateTime.now(),
+        ),
+        RaidBattle(
+          id: '3',
+          bossId: 'boss3',
+          bossName: '闇の帝王',
+          difficulty: 'hard',
+          totalHp: 50000,
           currentHp: 0,
           startTime: DateTime.now().subtract(const Duration(hours: 3)),
           endTime: DateTime.now().subtract(const Duration(minutes: 30)),
           status: 'completed',
-          participantCount: 82,
-          totalDamage: 75000,
+          participantCount: 120,
+          totalDamage: 50000,
           createdAt: DateTime.now().subtract(const Duration(hours: 4)),
           updatedAt: DateTime.now().subtract(const Duration(minutes: 30)),
         ),
@@ -88,19 +106,31 @@ class _RaidScreenState extends State<RaidScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: GameTheme.darkBackground,
       appBar: AppBar(
-        title: const Text('レイドバトル'),
-        backgroundColor: Colors.red.shade700,
+        title: const Text(
+          'RAID BATTLE',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            letterSpacing: 2,
+          ),
+        ),
+        backgroundColor: Colors.red.shade900,
         bottom: TabBar(
           controller: _tabController,
+          indicatorColor: GameTheme.primaryGold,
           tabs: const [
-            Tab(text: 'アクティブ', icon: Icon(Icons.flash_on)),
-            Tab(text: '履歴', icon: Icon(Icons.history)),
+            Tab(text: 'ACTIVE', icon: Icon(Icons.flash_on)),
+            Tab(text: 'HISTORY', icon: Icon(Icons.history)),
           ],
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: CircularProgressIndicator(
+                color: GameTheme.primaryGold,
+              ),
+            )
           : TabBarView(
               controller: _tabController,
               children: [
@@ -114,6 +144,7 @@ class _RaidScreenState extends State<RaidScreen>
   Widget _buildActiveRaidsTab() {
     return RefreshIndicator(
       onRefresh: _loadRaidData,
+      color: GameTheme.primaryGold,
       child: Column(
         children: [
           // ヘッダー情報
@@ -122,9 +153,18 @@ class _RaidScreenState extends State<RaidScreen>
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.red.shade50, Colors.orange.shade50],
+                colors: [
+                  Colors.red.shade900.withOpacity(0.8),
+                  GameTheme.darkPurple,
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
+              ),
+              border: Border(
+                bottom: BorderSide(
+                  color: GameTheme.primaryGold.withOpacity(0.3),
+                  width: 2,
+                ),
               ),
             ),
             child: Column(
@@ -132,29 +172,30 @@ class _RaidScreenState extends State<RaidScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _buildHeaderStat('アクティブ', _activeRaids.length.toString(), Colors.red),
-                    _buildHeaderStat('参加可能', _activeRaids.length.toString(), Colors.green),
-                    _buildHeaderStat('今日の討伐', '2', Colors.blue),
+                    _buildHeaderStat('ACTIVE', _activeRaids.length.toString(), Colors.red),
+                    _buildHeaderStat('JOINABLE', _activeRaids.length.toString(), Colors.green),
+                    _buildHeaderStat('TODAY\'S KILLS', '2', GameTheme.primaryGold),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.amber.shade100,
+                    color: GameTheme.primaryGold.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber.shade300),
+                    border: Border.all(color: GameTheme.primaryGold.withOpacity(0.3)),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.info, color: Colors.amber.shade700, size: 20),
+                      Icon(Icons.info, color: GameTheme.primaryGold, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'レイドバトルは毎日20:00-22:00に開催されます',
+                          'レイドバトルは毎日20:00-22:00に開催',
                           style: TextStyle(
-                            color: Colors.amber.shade700,
+                            color: GameTheme.primaryGold,
                             fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
@@ -166,10 +207,24 @@ class _RaidScreenState extends State<RaidScreen>
           ),
           // レイドリスト
           Expanded(
-            child: RaidBattleList(
-              raids: _activeRaids,
-              onRaidTap: _onRaidTap,
-            ),
+            child: _activeRaids.isEmpty
+                ? Center(
+                    child: Text(
+                      'アクティブなレイドがありません',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.5),
+                        fontSize: 16,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _activeRaids.length,
+                    itemBuilder: (context, index) {
+                      final raid = _activeRaids[index];
+                      return _buildRaidCard(raid);
+                    },
+                  ),
           ),
         ],
       ),
@@ -179,11 +234,265 @@ class _RaidScreenState extends State<RaidScreen>
   Widget _buildCompletedRaidsTab() {
     return RefreshIndicator(
       onRefresh: _loadRaidData,
-      child: RaidBattleList(
-        raids: _completedRaids,
-        onRaidTap: _onRaidTap,
+      color: GameTheme.primaryGold,
+      child: _completedRaids.isEmpty
+          ? Center(
+              child: Text(
+                '完了したレイドがありません',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.5),
+                  fontSize: 16,
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _completedRaids.length,
+              itemBuilder: (context, index) {
+                final raid = _completedRaids[index];
+                return _buildRaidCard(raid);
+              },
+            ),
+    );
+  }
+
+  Widget _buildRaidCard(RaidBattle raid) {
+    final hpPercentage = raid.currentHp / raid.totalHp;
+    final difficultyColor = _getDifficultyColor(raid.difficulty ?? 'normal');
+    
+    return GestureDetector(
+      onTap: () => _onRaidTap(raid),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              GameTheme.darkPurple.withOpacity(0.9),
+              Colors.black.withOpacity(0.9),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: difficultyColor.withOpacity(0.5),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: difficultyColor.withOpacity(0.3),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            // ヘッダー
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: difficultyColor.withOpacity(0.2),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(14),
+                  topRight: Radius.circular(14),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _getDifficultyIcon(raid.difficulty ?? 'normal'),
+                        color: difficultyColor,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        raid.bossName ?? 'Unknown Boss',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: difficultyColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      (raid.difficulty ?? 'normal').toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // ボディ
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  // HPバー
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'HP',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.7),
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            '${raid.currentHp} / ${raid.totalHp}',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Stack(
+                        children: [
+                          Container(
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            height: 20,
+                            width: MediaQuery.of(context).size.width * hpPercentage * 0.85,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: hpPercentage > 0.5
+                                    ? [Colors.green, Colors.lightGreen]
+                                    : hpPercentage > 0.2
+                                        ? [Colors.orange, Colors.yellow]
+                                        : [Colors.red, Colors.orange],
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: hpPercentage > 0.5
+                                      ? Colors.green
+                                      : hpPercentage > 0.2
+                                          ? Colors.orange
+                                          : Colors.red,
+                                  blurRadius: 10,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  
+                  const SizedBox(height: 16),
+                  
+                  // 統計
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildRaidStat(Icons.people, '${raid.participantCount}'),
+                      _buildRaidStat(Icons.flash_on, '${raid.totalDamage}'),
+                      _buildRaidStat(
+                        Icons.timer,
+                        raid.status == 'active'
+                            ? _formatDuration(raid.remainingTime)
+                            : '終了',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  Widget _buildRaidStat(IconData icon, String value) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          color: GameTheme.primaryGold.withOpacity(0.7),
+          size: 16,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.9),
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Color _getDifficultyColor(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'legendary':
+        return const Color(0xFFFFD700);
+      case 'epic':
+        return const Color(0xFF9B59B6);
+      case 'hard':
+        return const Color(0xFFE74C3C);
+      case 'normal':
+        return const Color(0xFF3498DB);
+      case 'easy':
+        return const Color(0xFF2ECC71);
+      default:
+        return Colors.grey;
+    }
+  }
+
+  IconData _getDifficultyIcon(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'legendary':
+        return Icons.whatshot;
+      case 'epic':
+        return Icons.star;
+      case 'hard':
+        return Icons.bolt;
+      case 'normal':
+        return Icons.shield;
+      case 'easy':
+        return Icons.eco;
+      default:
+        return Icons.help;
+    }
+  }
+
+  String _formatDuration(Duration duration) {
+    if (duration.isNegative) return '終了';
+    if (duration.inHours > 0) {
+      return '${duration.inHours}時間${duration.inMinutes % 60}分';
+    }
+    return '${duration.inMinutes}分';
   }
 
   Widget _buildHeaderStat(String label, String value, Color color) {
@@ -195,6 +504,12 @@ class _RaidScreenState extends State<RaidScreen>
             fontSize: 24,
             fontWeight: FontWeight.bold,
             color: color,
+            shadows: [
+              Shadow(
+                color: color.withOpacity(0.5),
+                blurRadius: 10,
+              ),
+            ],
           ),
         ),
         Text(
@@ -202,6 +517,7 @@ class _RaidScreenState extends State<RaidScreen>
           style: TextStyle(
             fontSize: 12,
             color: color.withOpacity(0.8),
+            fontWeight: FontWeight.bold,
           ),
         ),
       ],
@@ -211,407 +527,356 @@ class _RaidScreenState extends State<RaidScreen>
   void _onRaidTap(RaidBattle raid) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => RaidBattleDetailScreen(raid: raid),
+        builder: (context) => _RaidDetailDialog(raid: raid), // Temporary replacement
       ),
     );
   }
 }
-
-class RaidBattleDetailScreen extends StatefulWidget {
+// 簡易的なRaidDetailDialogクラスを追加
+class _RaidDetailDialog extends StatelessWidget {
   final RaidBattle raid;
-
-  const RaidBattleDetailScreen({
-    super.key,
-    required this.raid,
-  });
-
-  @override
-  State<RaidBattleDetailScreen> createState() => _RaidBattleDetailScreenState();
-}
-
-class _RaidBattleDetailScreenState extends State<RaidBattleDetailScreen> {
-  bool _isAttacking = false;
-  int _battlePoints = 10;
-  List<DamageLog> _recentDamage = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadBattleData();
-  }
-
-  Future<void> _loadBattleData() async {
-    // TODO: 実際のAPI呼び出しに置き換え
-    // サンプルダメージログ
-    _recentDamage = [
-      DamageLog(
-        id: '1',
-        raidId: widget.raid.id,
-        userId: 'user1',
-        username: 'プレイヤー1',
-        damage: 1250,
-        skillUsed: '炎の剣',
-        criticalHit: true,
-        createdAt: DateTime.now().subtract(const Duration(seconds: 30)),
-      ),
-      DamageLog(
-        id: '2',
-        raidId: widget.raid.id,
-        userId: 'user2',
-        username: 'プレイヤー2',
-        damage: 980,
-        skillUsed: null,
-        criticalHit: false,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 1)),
-      ),
-    ];
-  }
-
+  
+  const _RaidDetailDialog({Key? key, required this.raid}) : super(key: key);
+  
   @override
   Widget build(BuildContext context) {
-    final isActive = widget.raid.isActive;
+    final hpPercentage = raid.currentHp / raid.totalHp;
+    final difficultyColor = _getDifficultyColor(raid.difficulty ?? 'normal');
     
     return Scaffold(
+      backgroundColor: GameTheme.darkBackground,
       appBar: AppBar(
-        title: Text(widget.raid.bossName ?? 'レイドバトル'),
-        backgroundColor: Colors.red.shade700,
+        title: Text(raid.bossName ?? 'レイド詳細'),
+        backgroundColor: Colors.red.shade900,
       ),
-      body: Column(
-        children: [
-          // ボス情報エリア
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.red.shade100, Colors.orange.shade100],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-            child: Column(
-              children: [
-                // ボス画像
-                Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade300,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              GameTheme.darkPurple.withOpacity(0.9),
+              Colors.black.withOpacity(0.9),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // ボス画像エリア
+              Container(
+                height: 200,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      difficultyColor.withOpacity(0.3),
+                      Colors.transparent,
                     ],
                   ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Center(
                   child: Icon(
-                    Icons.whatshot,
-                    size: 64,
-                    color: Colors.white,
+                    _getDifficultyIcon(raid.difficulty ?? 'normal'),
+                    size: 100,
+                    color: difficultyColor,
                   ),
                 ),
-                const SizedBox(height: 16),
-                
-                // HP バー
-                Column(
+              ),
+              const SizedBox(height: 24),
+              
+              // ボス名と難易度
+              Text(
+                raid.bossName ?? 'Unknown Boss',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: difficultyColor,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  (raid.difficulty ?? 'normal').toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              
+              // HPバー
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.5),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: GameTheme.primaryGold.withOpacity(0.3),
+                    width: 2,
+                  ),
+                ),
+                child: Column(
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
+                        const Text(
                           'HP',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 16,
+                          ),
                         ),
                         Text(
-                          '${_formatNumber(widget.raid.currentHp)} / ${_formatNumber(widget.raid.totalHp)}',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          '${raid.currentHp} / ${raid.totalHp}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: widget.raid.hpPercentage / 100,
-                      minHeight: 16,
-                      backgroundColor: Colors.grey.shade300,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        widget.raid.hpPercentage > 50 ? Colors.green : 
-                        widget.raid.hpPercentage > 20 ? Colors.orange : Colors.red,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: LinearProgressIndicator(
+                        value: hpPercentage,
+                        minHeight: 25,
+                        backgroundColor: Colors.black.withOpacity(0.5),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          hpPercentage > 0.5
+                              ? Colors.green
+                              : hpPercentage > 0.2
+                                  ? Colors.orange
+                                  : Colors.red,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${(hpPercentage * 100).toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: GameTheme.primaryGold,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
-                
-                const SizedBox(height: 16),
-                
-                // 統計
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildStatColumn('参加者', widget.raid.participantCount.toString()),
-                    _buildStatColumn('総ダメージ', _formatNumber(widget.raid.totalDamage)),
-                    _buildStatColumn('残り時間', _formatDuration(widget.raid.remainingTime)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          
-          // バトルポイント選択
-          if (isActive) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(height: 24),
+              
+              // 統計情報
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Text(
-                    'バトルポイントを選択',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                  _buildStatCard(Icons.people, '参加者', '${raid.participantCount}'),
+                  _buildStatCard(Icons.flash_on, '総ダメージ', '${raid.totalDamage}'),
+                  _buildStatCard(
+                    Icons.timer,
+                    '残り時間',
+                    raid.status == 'active'
+                        ? _formatDuration(raid.remainingTime)
+                        : '終了',
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Slider(
-                          value: _battlePoints.toDouble(),
-                          min: 1,
-                          max: 50,
-                          divisions: 49,
-                          label: '$_battlePoints BP',
-                          onChanged: (value) {
-                            setState(() {
-                              _battlePoints = value.round();
-                            });
-                          },
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.blue.shade200),
-                        ),
-                        child: Text(
-                          '$_battlePoints BP',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.blue.shade700,
-                                fontWeight: FontWeight.bold,
+                ],
+              ),
+              const SizedBox(height: 32),
+              
+              // アクションボタン
+              if (raid.status == 'active')
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 0),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () async {
+                        // TODO: レイドバトル参加処理
+                        // 確認ダイアログを表示
+                        final result = await showDialog<bool>(
+                          context: context,
+                          builder: (BuildContext context) {
+                            return AlertDialog(
+                              backgroundColor: GameTheme.darkBackground,
+                              title: const Text(
+                                'レイドバトルに参加',
+                                style: TextStyle(color: Colors.white),
                               ),
+                              content: Text(
+                                '${raid.bossName}のレイドバトルに参加しますか？',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, false),
+                                  child: const Text(
+                                    'キャンセル',
+                                    style: TextStyle(color: Colors.grey),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context, true),
+                                  child: Text(
+                                    '参加する',
+                                    style: TextStyle(color: GameTheme.primaryGold),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        
+                        if (result == true && context.mounted) {
+                          // バトル画面に遷移
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => RaidBattleScreen(raid: raid),
+                            ),
+                          );
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.flash_on, size: 20, color: Colors.white),
+                            SizedBox(width: 8),
+                            Text(
+                              'バトルに参加',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ],
-              ),
-            ),
-            
-            // 攻撃ボタン
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: BattleActionButton(
-                  label: '攻撃',
-                  icon: Icons.flash_on,
-                  isLoading: _isAttacking,
-                  onPressed: _attack,
-                  color: Colors.red,
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-          
-          // ダメージログ
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(8),
-                        topRight: Radius.circular(8),
+              
+              if (raid.status != 'active')
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'このレイドは終了しました',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 16,
                       ),
                     ),
-                    child: Text(
-                      'ダメージログ',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
                   ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(8),
-                      itemCount: _recentDamage.length,
-                      itemBuilder: (context, index) {
-                        final damage = _recentDamage[index];
-                        return _buildDamageLogItem(damage);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatColumn(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDamageLogItem(DamageLog damage) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: damage.criticalHit ? Colors.orange.shade50 : Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: damage.criticalHit ? Colors.orange.shade200 : Colors.grey.shade200,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              damage.username ?? 'Unknown',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-          if (damage.skillUsed != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade100,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                damage.skillUsed!,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.blue.shade700,
                 ),
-              ),
-            ),
-          const SizedBox(width: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildStatCard(IconData icon, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: GameTheme.primaryGold.withOpacity(0.2),
+        ),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            icon,
+            color: GameTheme.primaryGold,
+            size: 24,
+          ),
+          const SizedBox(height: 4),
           Text(
-            _formatNumber(damage.damage),
-            style: TextStyle(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: damage.criticalHit ? Colors.orange.shade700 : Colors.grey.shade700,
             ),
           ),
-          if (damage.criticalHit)
-            Icon(
-              Icons.star,
-              size: 16,
-              color: Colors.orange.shade700,
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.6),
+              fontSize: 12,
             ),
+          ),
         ],
       ),
     );
   }
-
-  Future<void> _attack() async {
-    if (_isAttacking) return;
-    
-    setState(() => _isAttacking = true);
-    
-    try {
-      // TODO: 実際のAPI呼び出しに置き換え
-      await Future.delayed(const Duration(seconds: 1));
-      
-      // サンプルダメージ計算
-      final damage = _battlePoints * 50 + (DateTime.now().millisecondsSinceEpoch % 100);
-      final isCritical = DateTime.now().millisecondsSinceEpoch % 5 == 0;
-      
-      // ダメージログに追加
-      setState(() {
-        _recentDamage.insert(0, DamageLog(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          raidId: widget.raid.id,
-          userId: 'current_user',
-          username: 'あなた',
-          damage: isCritical ? (damage * 1.5).round() : damage,
-          skillUsed: isCritical ? '会心の一撃' : null,
-          criticalHit: isCritical,
-          createdAt: DateTime.now(),
-        ));
-      });
-      
-      // 成功メッセージ
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${isCritical ? damage * 1.5 : damage}ダメージ！${isCritical ? '会心の一撃!' : ''}'),
-          backgroundColor: isCritical ? Colors.orange : Colors.green,
-        ),
-      );
-      
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('攻撃に失敗しました: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      setState(() => _isAttacking = false);
+  
+  Color _getDifficultyColor(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'legendary':
+        return const Color(0xFFFFD700);
+      case 'epic':
+        return const Color(0xFF9B59B6);
+      case 'hard':
+        return const Color(0xFFE74C3C);
+      case 'normal':
+        return const Color(0xFF3498DB);
+      case 'easy':
+        return const Color(0xFF2ECC71);
+      default:
+        return Colors.grey;
     }
   }
 
-  String _formatNumber(int number) {
-    if (number >= 1000000) {
-      return '${(number / 1000000).toStringAsFixed(1)}M';
-    } else if (number >= 1000) {
-      return '${(number / 1000).toStringAsFixed(1)}K';
+  IconData _getDifficultyIcon(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'legendary':
+        return Icons.whatshot;
+      case 'epic':
+        return Icons.star;
+      case 'hard':
+        return Icons.bolt;
+      case 'normal':
+        return Icons.shield;
+      case 'easy':
+        return Icons.eco;
+      default:
+        return Icons.help;
     }
-    return number.toString();
   }
 
   String _formatDuration(Duration duration) {
+    if (duration.isNegative) return '終了';
     if (duration.inHours > 0) {
-      return '${duration.inHours}:${(duration.inMinutes % 60).toString().padLeft(2, '0')}';
-    } else {
-      return '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
+      return '${duration.inHours}時間${duration.inMinutes % 60}分';
     }
+    return '${duration.inMinutes}分';
   }
 }

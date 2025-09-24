@@ -6,9 +6,11 @@ import '../models/user.dart';
 import '../models/crystal.dart';
 import '../models/character.dart';
 import '../widgets/pixel_character_widget.dart';
+import '../widgets/premium_character_widget.dart';
 import '../widgets/level_up_animation.dart';
 import '../utils/level_calculator.dart';
 import '../services/streak_service.dart';
+import '../widgets/habit_completion_animation.dart';
 import 'habits/habits_list_screen.dart';
 import 'battle/battle_points_screen.dart';
 import 'gacha_screen_simple.dart';
@@ -18,6 +20,8 @@ import 'guild_screen.dart';
 import 'raid_screen.dart';
 import 'ranking_screen.dart';
 import 'chat_list_screen.dart';
+import 'enhanced_chat_screen.dart';
+import 'analytics_dashboard_screen.dart';
 import 'settings_screen.dart';
 import 'profile_screen.dart';
 import 'inventory_screen.dart';
@@ -750,6 +754,24 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       
+      // 完了アニメーション表示
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => HabitCompletionAnimation(
+            habitName: habit.title,
+            expGained: points,
+            streakCount: newStreak,
+            isPerfectTiming: multiplier > 1.2,
+            comboCount: newStreak > 3 ? newStreak ~/ 3 : 0,
+            onAnimationComplete: () {
+              Navigator.of(context).pop();
+            },
+          ),
+        );
+      }
+      
       // ユーザーの経験値とポイントを更新
       int oldLevel = 1;
       int newLevel = 1;
@@ -1197,7 +1219,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 2.2,
+            childAspectRatio: 2.0,
             children: [
               _buildActionButton(
                 icon: Icons.casino,
@@ -1273,6 +1295,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => const RaidScreen(),
+                    ),
+                  );
+                },
+              ),
+              _buildActionButton(
+                icon: Icons.analytics,
+                label: '分析',
+                color: Colors.teal,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AnalyticsDashboardScreen(),
                     ),
                   );
                 },

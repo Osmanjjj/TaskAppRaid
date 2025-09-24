@@ -1,0 +1,48 @@
+{
+  "app_name": {
+    "en": "HabitRaid - RPG Task Manager",
+    "ja": "HabitRaid - RPG習慣トラッカー"
+  },
+  "short_description": {
+    "en": "Transform your habits into epic quests!",
+    "ja": "習慣をエピッククエストに変えよう！"
+  },
+  "full_description": {
+    "en": "HabitRaid revolutionizes habit tracking by combining RPG elements with productivity tools.\n\n🎮 GAME FEATURES\n• Level up your character by completing habits\n• Unlock achievements and collect rare items\n• Join guilds and participate in raid battles\n• Complete daily quests and seasonal events\n• Gacha system for equipment and companions\n\n⚔️ RPG ELEMENTS\n• Character customization with 100+ items\n• 5 rarity tiers: Common to Legendary\n• Stamina system for strategic planning\n• Friend system with support features\n• Battle Pass with exclusive rewards\n\n🏆 PRODUCTIVITY TOOLS\n• Smart habit tracking with streaks\n• Custom reminders and notifications\n• Offline mode with sync\n• Progress analytics and insights\n• Categories and tags for organization\n\n🔒 SECURITY & PRIVACY\n• End-to-end encryption\n• Biometric authentication\n• Secure cloud backup\n• GDPR compliant\n\n🌟 PREMIUM FEATURES\n• Unlimited habits\n• Advanced analytics\n• Exclusive items and events\n• Priority support\n• Ad-free experience\n\nJoin thousands of adventurers who have transformed their daily routines into epic adventures!",
+    "ja": "HabitRaidは、RPG要素と生産性ツールを組み合わせることで、習慣追跡に革命をもたらします。\n\n🎮 ゲーム機能\n• 習慣を完了してキャラクターをレベルアップ\n• 実績を解除してレアアイテムを収集\n• ギルドに参加してレイドバトルに挑戦\n• デイリークエストと季節イベントを完了\n• 装備と仲間のガチャシステム\n\n⚔️ RPG要素\n• 100以上のアイテムでキャラクターカスタマイズ\n• 5段階のレアリティ：コモンからレジェンダリー\n• 戦略的計画のためのスタミナシステム\n• サポート機能付きフレンドシステム\n• 限定報酬のバトルパス\n\n🏆 生産性ツール\n• ストリーク機能付きスマート習慣トラッキング\n• カスタムリマインダーと通知\n• 同期機能付きオフラインモード\n• 進捗分析とインサイト\n• カテゴリーとタグで整理\n\n🔒 セキュリティとプライバシー\n• エンドツーエンド暗号化\n• 生体認証\n• セキュアなクラウドバックアップ\n• GDPR準拠\n\n🌟 プレミアム機能\n• 無制限の習慣\n• 高度な分析\n• 限定アイテムとイベント\n• 優先サポート\n• 広告なし体験\n\n日常をエピックな冒険に変えた何千人もの冒険者に参加しよう！"
+  },
+  "keywords": {
+    "en": ["habit tracker", "RPG", "productivity", "gamification", "task manager", "goals", "routine", "self improvement", "motivation", "game"],
+    "ja": ["習慣トラッカー", "RPG", "生産性", "ゲーミフィケーション", "タスク管理", "目標", "ルーティン", "自己改善", "モチベーション", "ゲーム"]
+  },
+  "category": {
+    "ios": "Productivity",
+    "android": "Productivity"
+  },
+  "content_rating": "Everyone",
+  "privacy_policy_url": "https://habitraid.com/privacy",
+  "terms_of_service_url": "https://habitraid.com/terms",
+  "support_url": "https://habitraid.com/support",
+  "marketing_url": "https://habitraid.com",
+  "screenshots": {
+    "phone": [
+      "assets/screenshots/phone_1_home.png",
+      "assets/screenshots/phone_2_character.png",
+      "assets/screenshots/phone_3_gacha.png",
+      "assets/screenshots/phone_4_raid.png",
+      "assets/screenshots/phone_5_guild.png"
+    ],
+    "tablet": [
+      "assets/screenshots/tablet_1_dashboard.png",
+      "assets/screenshots/tablet_2_habits.png",
+      "assets/screenshots/tablet_3_battle.png"
+    ]
+  },
+  "app_preview_video": "https://habitraid.com/preview.mp4",
+  "price": {
+    "free": true,
+    "in_app_purchases": true,
+    "premium_monthly": "$4.99",
+    "premium_yearly": "$39.99"
+  }
+}

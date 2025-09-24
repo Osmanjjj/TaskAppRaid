@@ -5,6 +5,69 @@ import '../main.dart';
 class RaidService {
   static final _supabase = supabase;
   static StreamSubscription? _raidSubscription;
+  static StreamSubscription? _participantsSubscription;
+  static final _participantsController = StreamController<List<RaidParticipant>>.broadcast();
+  static final _damageController = StreamController<DamageEvent>.broadcast();
+  
+  // リアルタイム接続の初期化
+  static Future<void> initializeRealtime() async {
+    await _subscribeToRaidUpdates();
+    await _subscribeToParticipantUpdates();
+  }
+  
+  // レイドバトルのリアルタイム更新を購読
+  static Future<void> _subscribeToRaidUpdates() async {
+    _raidSubscription?.cancel();
+    
+    _raidSubscription = _supabase
+        .from('raid_battles')
+        .stream(primaryKey: ['id'])
+        .eq('status', 'active')
+        .listen((data) {
+          if (data.isNotEmpty) {
+            final raid = RaidBattle.fromJson(data.first);
+            _broadcastRaidUpdate(raid);
+          }
+        });
+  }
+  
+  // 参加者のリアルタイム更新を購読
+  static Future<void> _subscribeToParticipantUpdates() async {
+    _participantsSubscription?.cancel();
+    
+    final currentRaid = await getCurrentRaid();
+    if (currentRaid == null) return;
+    
+    _participantsSubscription = _supabase
+        .from('raid_participants')
+        .stream(primaryKey: ['id'])
+        .eq('raid_id', currentRaid.id)
+        .listen((data) {
+          final participants = data.map((p) => RaidParticipant.fromJson(p)).toList();
+          _participantsController.add(participants);
+        });
+  }
+  
+  // ダメージイベントをブロードキャスト
+  static void _broadcastDamage(String userId, int damage, String? specialEffect) {
+    _damageController.add(DamageEvent(
+      userId: userId,
+      damage: damage,
+      specialEffect: specialEffect,
+      timestamp: DateTime.now(),
+    ));
+  }
+  
+  // レイド更新をブロードキャスト
+  static void _broadcastRaidUpdate(RaidBattle raid) {
+    // 必要に応じて実装
+  }
+  
+  // リアルタイム参加者ストリーム
+  static Stream<List<RaidParticipant>> get participantsStream => _participantsController.stream;
+  
+  // リアルタイムダメージストリーム
+  static Stream<DamageEvent> get damageStream => _damageController.stream;
   
   // 現在のレイドバトルを取得
   static Future<RaidBattle?> getCurrentRaid() async {
@@ -36,18 +99,22 @@ class RaidService {
     }
   }
   
-  // レイドに攻撃
+  // レイドに攻撃（リアルタイム同期付き）
   static Future<AttackResult?> attackRaid(String raidId, {int? damage}) async {
     try {
       final userId = _supabase.auth.currentUser?.id;
       if (userId == null) throw Exception('ログインが必要です');
+      
+      // リアルタイムでダメージをブロードキャスト
+      final actualDamage = damage ?? await _calculateDamage(userId);
+      _broadcastDamage(userId, actualDamage, null);
       
       final result = await _supabase.rpc(
         'attack_raid',
         params: {
           'p_user_id': userId,
           'p_raid_id': raidId,
-          if (damage != null) 'p_damage': damage,
+          'p_damage': actualDamage,
         },
       );
       
@@ -129,6 +196,46 @@ class RaidService {
     _raidSubscription?.cancel();
     _raidSubscription = null;
   }
+  
+  // ダメージ計算
+  static Future<int> _calculateDamage(String userId) async {
+    // バトルポイントに基づくダメージ計算
+    try {
+      final response = await _supabase
+          .from('user_stats')
+          .select('battle_points')
+          .eq('user_id', userId)
+          .single();
+      
+      final battlePoints = response['battle_points'] ?? 100;
+      return (battlePoints * 1.5).round(); // バトルポイント × 1.5
+    } catch (e) {
+      return 100; // デフォルトダメージ
+    }
+  }
+  
+  // クリーンアップ
+  static void dispose() {
+    _raidSubscription?.cancel();
+    _participantsSubscription?.cancel();
+    _participantsController.close();
+    _damageController.close();
+  }
+}
+
+// ダメージイベント
+class DamageEvent {
+  final String userId;
+  final int damage;
+  final String? specialEffect;
+  final DateTime timestamp;
+  
+  DamageEvent({
+    required this.userId,
+    required this.damage,
+    this.specialEffect,
+    required this.timestamp,
+  });
 }
 
 // レイドバトルモデル

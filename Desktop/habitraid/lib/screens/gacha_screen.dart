@@ -5,6 +5,8 @@ import '../main.dart';
 import '../models/character.dart';
 import '../models/crystal.dart';
 import '../services/gacha_service_fixed.dart' as gacha_service;
+import '../widgets/premium_gacha_animation.dart';
+import '../theme/game_theme.dart';
 
 class GachaScreen extends StatefulWidget {
   const GachaScreen({super.key});
