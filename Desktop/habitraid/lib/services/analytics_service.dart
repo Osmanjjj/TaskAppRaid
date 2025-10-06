@@ -1,25 +1,24 @@
-import 'package:firebase_analytics/firebase_analytics.dart';
+// Firebase Analyticsは一時的に無効化
+// import 'package:firebase_analytics/firebase_analytics.dart';
 import '../main.dart';
 
 class AnalyticsService {
-  static FirebaseAnalytics? _analytics;
-  static FirebaseAnalyticsObserver? _observer;
+  // Firebase Analyticsは一時的に無効化
+  static dynamic _analytics;
+  static dynamic _observer;
   
-  static FirebaseAnalytics get analytics {
-    _analytics ??= FirebaseAnalytics.instance;
-    return _analytics!;
+  static dynamic get analytics {
+    return null;
   }
   
-  static FirebaseAnalyticsObserver get observer {
-    _observer ??= FirebaseAnalyticsObserver(analytics: analytics);
-    return _observer!;
+  static dynamic get observer {
+    return null;
   }
   
-  /// Analyticsを初期化
+  /// Analyticsを初期化（スタブ）
   static Future<void> initialize() async {
     try {
-      _analytics = FirebaseAnalytics.instance;
-      _observer = FirebaseAnalyticsObserver(analytics: _analytics!);
+      // Firebase Analyticsは一時的に無効化
       
       // ユーザーIDを設定
       final userId = supabase.auth.currentUser?.id;
@@ -27,7 +26,7 @@ class AnalyticsService {
         await setUserId(userId);
       }
       
-      print('Firebase Analytics initialized successfully');
+      print('Analytics service initialized (stub mode)');
     } catch (e) {
       print('Failed to initialize Firebase Analytics: $e');
     }
@@ -35,11 +34,8 @@ class AnalyticsService {
   
   /// ユーザーIDを設定
   static Future<void> setUserId(String userId) async {
-    try {
-      await analytics.setUserId(id: userId);
-    } catch (e) {
-      print('Error setting user ID: $e');
-    }
+    // Firebase Analyticsは一時的に無効化
+    print('Analytics: setUserId (stub)');
   }
   
   /// ユーザープロパティを設定
@@ -48,7 +44,8 @@ class AnalyticsService {
     required String value,
   }) async {
     try {
-      await analytics.setUserProperty(name: name, value: value);
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: setUserProperty (stub)');
     } catch (e) {
       print('Error setting user property: $e');
     }
@@ -59,7 +56,8 @@ class AnalyticsService {
   /// サインアップイベント
   static Future<void> logSignUp(String method) async {
     try {
-      await analytics.logSignUp(signUpMethod: method);
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: logSignUp (stub)');
     } catch (e) {
       print('Error logging sign up: $e');
     }
@@ -68,7 +66,8 @@ class AnalyticsService {
   /// ログインイベント
   static Future<void> logLogin(String method) async {
     try {
-      await analytics.logLogin(loginMethod: method);
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: logLogin (stub)');
     } catch (e) {
       print('Error logging login: $e');
     }
@@ -83,14 +82,8 @@ class AnalyticsService {
     required String frequency,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'habit_created',
-        parameters: {
-          'category': category,
-          'difficulty': difficulty,
-          'frequency': frequency,
-        },
-      );
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: logEvent habit_created (stub)');
     } catch (e) {
       print('Error logging habit created: $e');
     }
@@ -104,15 +97,8 @@ class AnalyticsService {
     required int pointsEarned,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'habit_completed',
-        parameters: {
-          'habit_id': habitId,
-          'category': category,
-          'streak_count': streakCount,
-          'points_earned': pointsEarned,
-        },
-      );
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: logEvent habit_completed (stub)');
     } catch (e) {
       print('Error logging habit completed: $e');
     }
@@ -124,13 +110,8 @@ class AnalyticsService {
     required String habitId,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'streak_achievement',
-        parameters: {
-          'streak_days': streakDays,
-          'habit_id': habitId,
-        },
-      );
+      // Firebase Analyticsは一時的に無効化
+      print('Analytics: logEvent streak_achievement (stub)');
     } catch (e) {
       print('Error logging streak achievement: $e');
     }
@@ -144,13 +125,14 @@ class AnalyticsService {
     required String characterId,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'level_up',
-        parameters: {
-          'level': newLevel,
-          'character_id': characterId,
-        },
-      );
+      // await analytics.logEvent(
+      //   name: 'level_up',
+      //   parameters: {
+      //     'level': newLevel,
+      //     'character_id': characterId,
+      //   },
+      // );
+      print('Analytics: logLevelUp (stub)');
     } catch (e) {
       print('Error logging level up: $e');
     }
@@ -163,14 +145,15 @@ class AnalyticsService {
     required int rank,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'raid_participation',
-        parameters: {
-          'raid_id': raidId,
-          'damage_dealt': damageDealt,
-          'rank': rank,
-        },
-      );
+      // await analytics.logEvent(
+      //   name: 'raid_participation',
+      //   parameters: {
+      //     'raid_id': raidId,
+      //     'damage_dealt': damageDealt,
+      //     'rank': rank,
+      //   },
+      // );
+      print('Analytics: logRaidParticipation (stub)');
     } catch (e) {
       print('Error logging raid participation: $e');
     }
@@ -185,17 +168,18 @@ class AnalyticsService {
     List<String>? obtainedCharacters,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'gacha_pull',
-        parameters: {
+      // await analytics.logEvent(
+      //   name: 'gacha_pull',
+      //   parameters: {
           'pool_id': poolId,
           'pull_count': count,
           'cost_type': costType,
           'cost_amount': costAmount,
-          if (obtainedCharacters != null)
-            'obtained_characters': obtainedCharacters.join(','),
-        },
-      );
+      //     if (obtainedCharacters != null)
+      //       'obtained_characters': obtainedCharacters.join(','),
+      //   },
+      // );
+      print('Analytics: logGacha (stub)');
     } catch (e) {
       print('Error logging gacha: $e');
     }
@@ -209,13 +193,14 @@ class AnalyticsService {
     required String guildName,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'guild_join',
-        parameters: {
-          'guild_id': guildId,
-          'guild_name': guildName,
-        },
-      );
+      // await analytics.logEvent(
+      //   name: 'guild_join',
+      //   parameters: {
+      //     'guild_id': guildId,
+      //     'guild_name': guildName,
+      //   },
+      // );
+      print('Analytics: logGuildJoin (stub)');
     } catch (e) {
       print('Error logging guild join: $e');
     }
@@ -227,13 +212,14 @@ class AnalyticsService {
     required String method,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'friend_add',
-        parameters: {
-          'friend_id': friendId,
-          'method': method, // 'qr_code', 'search', etc.
-        },
-      );
+      // await analytics.logEvent(
+      //   name: 'friend_add',
+      //   parameters: {
+      //     'friend_id': friendId,
+      //     'method': method, // 'qr_code', 'search', etc.
+      //   },
+      // );
+      print('Analytics: logFriendAdd (stub)');
     } catch (e) {
       print('Error logging friend add: $e');
     }
@@ -249,11 +235,11 @@ class AnalyticsService {
     required String purchaseType,
   }) async {
     try {
-      await analytics.logPurchase(
-        currency: currency,
-        value: price,
-        items: [
-          AnalyticsEventItem(
+      // await analytics.logPurchase(
+      //   currency: currency,
+      //   value: price,
+      //   items: [
+          // AnalyticsEventItem(
             itemId: productId,
             itemName: productId,
             itemCategory: purchaseType,
@@ -261,7 +247,8 @@ class AnalyticsService {
             price: price,
           ),
         ],
-      );
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging purchase: $e');
     }
@@ -274,14 +261,15 @@ class AnalyticsService {
     required String period,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'subscription_start',
-        parameters: {
+      // await analytics.logEvent(
+      //   name: 'subscription_start',
+      //   parameters: {
           'plan_id': planId,
           'price': price,
           'period': period,
-        },
-      );
+      //   },
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging subscription start: $e');
     }
@@ -293,13 +281,14 @@ class AnalyticsService {
     required String reason,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'subscription_cancel',
-        parameters: {
+      // await analytics.logEvent(
+      //   name: 'subscription_cancel',
+      //   parameters: {
           'plan_id': planId,
           'reason': reason,
-        },
-      );
+      //   },
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging subscription cancel: $e');
     }
@@ -313,10 +302,11 @@ class AnalyticsService {
     String? screenClass,
   }) async {
     try {
-      await analytics.logScreenView(
-        screenName: screenName,
-        screenClass: screenClass,
-      );
+      // await analytics.logScreenView(
+      //   screenName: screenName,
+      //   screenClass: screenClass,
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging screen view: $e');
     }
@@ -325,7 +315,7 @@ class AnalyticsService {
   /// チュートリアル開始イベント
   static Future<void> logTutorialBegin() async {
     try {
-      await analytics.logTutorialBegin();
+      // await analytics.logTutorialBegin();
     } catch (e) {
       print('Error logging tutorial begin: $e');
     }
@@ -334,7 +324,7 @@ class AnalyticsService {
   /// チュートリアル完了イベント
   static Future<void> logTutorialComplete() async {
     try {
-      await analytics.logTutorialComplete();
+      // await analytics.logTutorialComplete();
     } catch (e) {
       print('Error logging tutorial complete: $e');
     }
@@ -345,12 +335,13 @@ class AnalyticsService {
   /// 日次アクティブユーザー
   static Future<void> logDailyActive() async {
     try {
-      await analytics.logEvent(
-        name: 'daily_active',
-        parameters: {
+      // await analytics.logEvent(
+      //   name: 'daily_active',
+      //   parameters: {
           'timestamp': DateTime.now().toIso8601String(),
-        },
-      );
+      //   },
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging daily active: $e');
     }
@@ -361,12 +352,13 @@ class AnalyticsService {
     required int durationSeconds,
   }) async {
     try {
-      await analytics.logEvent(
-        name: 'session_duration',
-        parameters: {
+      // await analytics.logEvent(
+      //   name: 'session_duration',
+      //   parameters: {
           'duration_seconds': durationSeconds,
-        },
-      );
+      //   },
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging session duration: $e');
     }
@@ -380,10 +372,11 @@ class AnalyticsService {
     Map<String, dynamic>? parameters,
   }) async {
     try {
-      await analytics.logEvent(
-        name: name,
-        parameters: parameters,
-      );
+      // await analytics.logEvent(
+      //   name: name,
+      //   parameters: parameters,
+      // );
+      print("Analytics: stub");
     } catch (e) {
       print('Error logging custom event: $e');
     }
@@ -394,7 +387,7 @@ class AnalyticsService {
   /// アナリティクスの有効/無効を切り替え
   static Future<void> setAnalyticsEnabled(bool enabled) async {
     try {
-      await analytics.setAnalyticsCollectionEnabled(enabled);
+      // await analytics.setAnalyticsCollectionEnabled(enabled);
     } catch (e) {
       print('Error setting analytics enabled: $e');
     }

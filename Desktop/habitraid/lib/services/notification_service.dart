@@ -1,21 +1,13 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
+import 'dart:typed_data';
 import '../main.dart';
 import '../models/habit.dart';
-import 'analytics_service.dart';
-
-// バックグラウンドメッセージハンドラー（トップレベル関数である必要がある）
-@pragma('vm:entry-point')
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  print('Handling a background message: ${message.messageId}');
-}
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
-  static FirebaseMessaging? _messaging;
   static bool _isInitialized = false;
   
   /// 通知サービスを初期化
@@ -27,11 +19,7 @@ class NotificationService {
       tz.initializeTimeZones();
       tz.setLocalLocation(tz.getLocation('Asia/Tokyo'));
       
-      // Firebaseメッセージングの初期化
-      _messaging = FirebaseMessaging.instance;
-      
-      // バックグラウンドメッセージハンドラーの設定
-      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      // Firebaseメッセージングは一時的に無効化
       
       // iOS/Android通知設定
       const AndroidInitializationSettings androidSettings =
@@ -57,11 +45,7 @@ class NotificationService {
       // FCMトークンの取得と保存
       await _setupFCMToken();
       
-      // フォアグラウンドメッセージリスナー
-      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-      
-      // アプリが開かれた時のメッセージハンドリング
-      FirebaseMessaging.onMessageOpenedApp.listen(_handleMessageOpenedApp);
+      // Firebaseメッセージングリスナーは一時的に無効化
       
       _isInitialized = true;
       print('NotificationService initialized successfully');
@@ -74,25 +58,7 @@ class NotificationService {
   static Future<bool> requestPermission() async {
     try {
       // iOSの場合
-      if (_messaging != null) {
-        final settings = await _messaging!.requestPermission(
-          alert: true,
-          badge: true,
-          sound: true,
-          provisional: false,
-        );
-        
-        if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-          print('User granted permission');
-          return true;
-        } else if (settings.authorizationStatus == AuthorizationStatus.provisional) {
-          print('User granted provisional permission');
-          return true;
-        } else {
-          print('User declined or has not accepted permission');
-          return false;
-        }
-      }
+      // Firebase Messagingは一時的に無効化
       
       // Androidの場合（Android 13以降）
       final androidPlugin = _localNotifications
@@ -112,36 +78,14 @@ class NotificationService {
   
   /// FCMトークンの取得と保存
   static Future<void> _setupFCMToken() async {
-    try {
-      final token = await _messaging?.getToken();
-      if (token != null) {
-        await _saveFCMToken(token);
-      }
-      
-      // トークンリフレッシュリスナー
-      _messaging?.onTokenRefresh.listen(_saveFCMToken);
-    } catch (e) {
-      print('Error setting up FCM token: $e');
-    }
+    // Firebase Messagingは一時的に無効化
+    print('FCM token setup skipped (Firebase disabled)');
   }
   
-  /// FCMトークンをSupabaseに保存
+  /// FCMトークンをSupabaseに保存（スタブ）
   static Future<void> _saveFCMToken(String token) async {
-    try {
-      final userId = supabase.auth.currentUser?.id;
-      if (userId == null) return;
-      
-      await supabase.from('user_devices').upsert({
-        'user_id': userId,
-        'fcm_token': token,
-        'platform': _getPlatform(),
-        'updated_at': DateTime.now().toIso8601String(),
-      });
-      
-      print('FCM token saved: $token');
-    } catch (e) {
-      print('Error saving FCM token: $e');
-    }
+    // Firebase Messagingは一時的に無効化
+    print('FCM token save skipped (Firebase disabled)');
   }
   
   /// プラットフォームを取得
@@ -150,32 +94,7 @@ class NotificationService {
     return 'unknown'; // 実際にはPlatformクラスを使用
   }
   
-  /// フォアグラウンドメッセージの処理
-  static void _handleForegroundMessage(RemoteMessage message) {
-    print('Got a message whilst in the foreground!');
-    print('Message data: ${message.data}');
-    
-    if (message.notification != null) {
-      _showLocalNotification(
-        title: message.notification!.title ?? 'HabitRaid',
-        body: message.notification!.body ?? '',
-        payload: message.data.toString(),
-      );
-    }
-  }
-  
-  /// アプリが開かれた時のメッセージ処理
-  static void _handleMessageOpenedApp(RemoteMessage message) {
-    print('Message clicked!');
-    // アナリティクスイベントを記録
-    AnalyticsService.logCustomEvent(
-      name: 'notification_opened',
-      parameters: {
-        'message_id': message.messageId,
-        'type': message.data['type'],
-      },
-    );
-  }
+  // Firebaseメッセージハンドラーは一時的に無効化
   
   /// 通知がタップされた時の処理
   static void _onNotificationTapped(NotificationResponse response) {
@@ -184,7 +103,7 @@ class NotificationService {
   }
   
   /// ローカル通知を表示
-  static Future<void> _showLocalNotification({
+  static Future<void> showNotification({
     required String title,
     required String body,
     String? payload,
@@ -219,6 +138,113 @@ class NotificationService {
     );
   }
   
+  // ============= モンスター攻撃通知機能 =============
+  
+  /// モンスター攻撃の警告を表示
+  static Future<void> showMonsterAttackWarning({
+    required String attackType,
+    required int damage,
+  }) async {
+    String title;
+    String body;
+    
+    switch (attackType) {
+      case 'special':
+        title = '⚠️ 特殊攻撃警告！';
+        body = 'モンスターが強力な攻撃を準備中！予想ダメージ: $damage';
+        break;
+      case 'strong':
+        title = '⚠️ 強攻撃警告！';
+        body = 'モンスターが攻撃準備中！予想ダメージ: $damage';
+        break;
+      default:
+        title = '⚠️ 攻撃警告！';
+        body = 'モンスターが攻撃してきます！予想ダメージ: $damage';
+    }
+    
+    await showNotification(
+      title: title,
+      body: body,
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      payload: 'monster_attack',
+    );
+  }
+  
+  /// モンスター攻撃をスケジュール
+  static Future<void> scheduleMonsterAttack({
+    required DateTime attackTime,
+    required String message,
+  }) async {
+    try {
+      final androidDetails = AndroidNotificationDetails(
+        'monster_attack',
+        'モンスター攻撃',
+        channelDescription: 'モンスターの攻撃を警告します',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 500, 200, 500]),
+      );
+      
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        sound: 'default',
+      );
+      
+      final details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
+      
+      await _localNotifications.zonedSchedule(
+        'monster_attack'.hashCode,
+        '⚠️ モンスター攻撃！',
+        message,
+        tz.TZDateTime.from(attackTime, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: 'monster_attack',
+      );
+    } catch (e) {
+      print('Error scheduling monster attack: $e');
+    }
+  }
+  
+  /// プレイヤー敗北通知
+  static Future<void> showDefeatNotification() async {
+    await showNotification(
+      title: '💀 敗北...',
+      body: 'モンスターに倒されました。習慣を完了して復活しましょう！',
+      id: 'defeat'.hashCode,
+      payload: 'player_defeat',
+    );
+  }
+  
+  /// シールド獲得通知
+  static Future<void> showShieldGainedNotification(int amount) async {
+    await showNotification(
+      title: '🛡️ シールド獲得！',
+      body: '+$amountのシールドを獲得しました',
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      payload: 'shield_gained',
+    );
+  }
+  
+  /// 復活通知
+  static Future<void> showReviveNotification() async {
+    await showNotification(
+      title: '✨ 復活！',
+      body: 'HPが回復しました。再び戦いに挑みましょう！',
+      id: 'revive'.hashCode,
+      payload: 'player_revive',
+    );
+  }
+  
   // ============= 習慣リマインダー機能 =============
   
   /// 習慣のリマインダーをスケジュール
@@ -241,7 +267,7 @@ class NotificationService {
         presentSound: true,
       );
       
-      const details = NotificationDetails(
+      final details = NotificationDetails(
         android: androidDetails,
         iOS: iosDetails,
       );
@@ -327,7 +353,7 @@ class NotificationService {
     required String raidName,
     required DateTime startTime,
   }) async {
-    await _showLocalNotification(
+    await showNotification(
       id: 1000,
       title: 'レイドバトル開始！',
       body: '$raidNameが出現しました！今すぐ参加しよう！',
@@ -340,7 +366,7 @@ class NotificationService {
     required String raidName,
     required int minutesRemaining,
   }) async {
-    await _showLocalNotification(
+    await showNotification(
       id: 1001,
       title: 'レイドバトル終了まもなく！',
       body: '$raidNameが残り${minutesRemaining}分で終了します',
@@ -355,7 +381,7 @@ class NotificationService {
     required int currentStreak,
     required String habitTitle,
   }) async {
-    await _showLocalNotification(
+    await showNotification(
       id: 2000,
       title: '${currentStreak}日連続達成中！',
       body: '「$habitTitle」のストリークを継続しましょう！',
@@ -385,7 +411,7 @@ class NotificationService {
       body = '「$habitTitle」のストリークが続いています！';
     }
     
-    await _showLocalNotification(
+    await showNotification(
       id: 2001,
       title: title,
       body: body,
@@ -400,7 +426,7 @@ class NotificationService {
     required String fromUsername,
     required String message,
   }) async {
-    await _showLocalNotification(
+    await showNotification(
       id: 3000,
       title: '$fromUsernameから応援が届きました！',
       body: message,
@@ -413,7 +439,7 @@ class NotificationService {
     required String questName,
     required bool isComplete,
   }) async {
-    await _showLocalNotification(
+    await showNotification(
       id: 3001,
       title: isComplete ? 'ギルドクエスト達成！' : '新しいギルドクエスト！',
       body: questName,

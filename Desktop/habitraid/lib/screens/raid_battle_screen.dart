@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import '../models/raid.dart';
 import '../theme/game_theme.dart';
 import '../services/sound_manager.dart';
+import '../services/raid_boss_attack_service.dart';
+import '../services/player_defense_service.dart';
+import '../services/monster_attack_service.dart';
+import '../widgets/boss_attack_warning_widget.dart';
+import '../widgets/player_status_widget.dart';
+import '../widgets/battle_damage_effect.dart';
+import '../widgets/dragon_boss_widget.dart';
+import '../widgets/boss_attack_effect.dart';
 
 class RaidBattleScreen extends StatefulWidget {
   final RaidBattle raid;
@@ -20,6 +29,9 @@ class RaidBattleScreen extends StatefulWidget {
 class _RaidBattleScreenState extends State<RaidBattleScreen>
     with TickerProviderStateMixin {
   final SoundManager _soundManager = SoundManager();
+  RaidBossAttackService? _bossAttackService;
+  PlayerDefenseService? _defenseService;
+  MonsterAttackService? _monsterService;
   late AnimationController _attackAnimationController;
   late AnimationController _damageAnimationController;
   late AnimationController _bossAnimationController;
@@ -33,6 +45,13 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
   bool _isAttacking = false;
   List<_DamageNumber> _damageNumbers = [];
   Timer? _autoAttackTimer;
+  Timer? _bossAttackTimer;
+  bool _showBossAttackEffect = false;
+  String _currentBossAttack = '';
+  
+  // プレイヤーHP関連
+  int _playerMaxHp = 1000;
+  int _playerCurrentHp = 1000;
   
   // バトルポイント関連
   int _availableBattlePoints = 100; // TODO: 実際のポイントを取得
@@ -42,6 +61,17 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
   void initState() {
     super.initState();
     _currentHp = widget.raid.currentHp;
+    
+    // サービス初期化 - シングルトンパターンを削除済み
+    _bossAttackService = RaidBossAttackService();
+    _defenseService = PlayerDefenseService();
+    _monsterService = MonsterAttackService();
+    
+    // 非同期初期化とデバッグ攻撃
+    _initializeServices();
+    
+    // ボスの攻撃タイマー開始
+    _startBossAttacks();
     
     // アニメーションの初期化
     _attackAnimationController = AnimationController(
@@ -93,7 +123,120 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     _damageAnimationController.dispose();
     _bossAnimationController.dispose();
     _autoAttackTimer?.cancel();
+    _bossAttackTimer?.cancel();
+    _bossAttackService?.removeListener(_handleBossAttack);
+    _bossAttackService?.dispose();
+    _defenseService?.dispose();
+    _monsterService?.dispose();
+    _bossAttackService = null;
+    _defenseService = null;
+    _monsterService = null;
     super.dispose();
+  }
+  
+  Future<void> _initializeServices() async {
+    // 初期化
+    if (_bossAttackService != null) {
+      await _bossAttackService!.initialize();
+      // ボス攻撃のリスナー設定
+      _bossAttackService!.addListener(_handleBossAttack);
+    }
+    
+    // PlayerDefenseServiceにはinitializeメソッドがないため削除
+    // _defenseServiceはシングルトンで自己初期化済み
+    
+    if (_monsterService != null) {
+      await _monsterService!.initialize();
+      // モンスターサービスの攻撃タイマーを開始
+      _monsterService!.startAttackCycle();
+    }
+    
+    // デバッグ用：3秒後に攻撃を発動（画面表示待ち）
+    await Future.delayed(const Duration(seconds: 3));
+    if (mounted && _bossAttackService != null) {
+      _bossAttackService!.debugTriggerAttack();
+      print('デバッグ：ボス攻撃を発動しました');
+    }
+  }
+  
+  void _startBossAttacks() {
+    // 3秒ごとにボスが攻撃
+    _bossAttackTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (_currentHp > 0 && mounted) {
+        // ランダムな攻撃タイプを選択
+        final attacks = ['fireball', 'slash', 'roar'];
+        final randomAttack = attacks[math.Random().nextInt(attacks.length)];
+        
+        if (mounted) {
+          setState(() {
+            _currentBossAttack = randomAttack;
+            _showBossAttackEffect = true;
+          });
+        }
+        
+        // 攻撃エフェクト後にダメージ処理
+        Future.delayed(const Duration(milliseconds: 800), () {
+          if (mounted) {
+            final damage = 50 + math.Random().nextInt(150);
+            // プレイヤーにダメージを与える
+            if (mounted) {
+              setState(() {
+                _playerCurrentHp = math.max(0, _playerCurrentHp - damage);
+                _addDamageNumber(damage, isOtherPlayer: false);
+                
+                // プレイヤーが倒された場合
+                if (_playerCurrentHp <= 0) {
+                  _onPlayerDefeated();
+                }
+              });
+            }
+          }
+        });
+      } else if (_currentHp <= 0) {
+        timer.cancel();
+      }
+    });
+  }
+  
+  void _handleBossAttack() async {
+    if (_bossAttackService == null || _defenseService == null) return;
+    
+    if (_bossAttackService!.isCharging && _bossAttackService!.chargeTimeRemaining == 0) {
+      // ボス攻撃実行時の処理
+      final attack = _bossAttackService!.nextAttack;
+      if (attack != null) {
+        // 防御判定
+        final defenseResult = await _defenseService!.executeDefenseAction(
+          attack.baseDamage,
+        );
+        
+        if (!defenseResult.dodged) {
+          // ダメージを受けた場合の演出
+          _bossAnimationController.forward().then((_) {
+            _bossAnimationController.reverse();
+          });
+          
+          // ダメージ表示
+          if (mounted) {
+            setState(() {
+              _addDamageNumber(defenseResult.finalDamage, isOtherPlayer: false);
+            });
+          }
+        }
+        
+        // カウンター攻撃
+        if (defenseResult.countered && _defenseService != null) {
+          final counterDamage = await _defenseService!.executeCounter();
+          if (counterDamage > 0 && mounted) {
+            setState(() {
+              _currentHp = math.max(0, _currentHp - counterDamage);
+              _totalDamageDealt += counterDamage;
+              _addDamageNumber(counterDamage);
+            });
+          }
+        }
+      }
+    }
   }
   
   void _startOtherPlayersSimulation() {
@@ -110,8 +253,32 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
   }
   
   void _performAttack() async {
-    if (_isAttacking || _availableBattlePoints < _attackCost) return;
-    if (_currentHp <= 0) return;
+    // デバッグログ
+    print('Attack button pressed - BP: $_availableBattlePoints, Cost: $_attackCost, isAttacking: $_isAttacking');
+    
+    if (_isAttacking) {
+      print('Already attacking');
+      return;
+    }
+    
+    if (_availableBattlePoints < _attackCost) {
+      print('Not enough BP');
+      // BP不足の通知
+      _soundManager.playSE('error');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('BP不足です！'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+    
+    if (_currentHp <= 0) {
+      print('Boss already defeated');
+      return;
+    }
     
     setState(() {
       _isAttacking = true;
@@ -192,6 +359,66 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
         });
       }
     });
+  }
+  
+  void _onPlayerDefeated() {
+    _bossAttackTimer?.cancel();
+    _autoAttackTimer?.cancel();
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: GameTheme.darkBackground,
+        title: const Text(
+          '💀 戦闘不能',
+          style: TextStyle(color: Colors.red, fontSize: 24),
+          textAlign: TextAlign.center,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.sentiment_very_dissatisfied,
+              size: 80,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'HPが0になりました',
+              style: TextStyle(color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                children: [
+                  _buildResultRow('与えたダメージ', '$_totalDamageDealt'),
+                  _buildResultRow('最大コンボ', '$_comboCount'),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text(
+              '戻る',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
   }
   
   void _onBossDefeated() {
@@ -306,23 +533,133 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          // 背景グラデーション
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.red.shade900.withOpacity(0.3),
-                  Colors.black,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+      body: MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: _bossAttackService),
+          ChangeNotifierProvider.value(value: _defenseService),
+          ChangeNotifierProvider.value(value: _monsterService),
+        ],
+        child: Stack(
+          children: [
+            // 背景グラデーション
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.red.shade900.withOpacity(0.3),
+                    Colors.black,
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
               ),
             ),
-          ),
-          
-          Column(
+            
+            // 上部に攻撃警告の小さい表示
+            Positioned(
+              top: 50,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Consumer<RaidBossAttackService>(
+                  builder: (context, bossService, _) {
+                    if (bossService.isCharging && bossService.nextAttack != null) {
+                      final attack = bossService.nextAttack!;
+                      final timeRemaining = bossService.chargeTimeRemaining;
+                      
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.9),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: attack.effectColor, width: 2),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning, color: Colors.white, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${attack.name} - $timeRemaining秒',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+            
+            // プレイヤーステータス表示（右下に小さく）
+            Positioned(
+              bottom: 120,
+              right: 20,
+              child: Container(
+                width: 200,
+                child: Consumer<MonsterAttackService>(
+                  builder: (context, service, _) {
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: GameTheme.primaryGold.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('HP', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                              Text('${service.playerHp}/${service.maxHp}', 
+                                style: TextStyle(color: Colors.white, fontSize: 12)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(
+                            value: service.hpPercentage,
+                            backgroundColor: Colors.black.withOpacity(0.5),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              service.hpPercentage > 0.5 ? Colors.green : 
+                              service.hpPercentage > 0.2 ? Colors.orange : Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            
+            // ダメージエフェクト
+            Consumer<MonsterAttackService>(
+              builder: (context, service, _) {
+                if (service.lastDamage > 0) {
+                  return Positioned(
+                    left: MediaQuery.of(context).size.width / 2 - 50,
+                    top: MediaQuery.of(context).size.height / 2 - 50,
+                    child: BattleDamageEffect(
+                      damage: service.lastDamage,
+                      type: DamageType.normal,
+                    ),
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+            
+            Column(
             children: [
               // ボスエリア
               Expanded(
@@ -364,72 +701,29 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
-                                  // ボス本体（ドラゴン）
-                                  Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      // ドラゴンの体
-                                      Transform.rotate(
-                                        angle: -0.2,
-                                        child: Icon(
-                                          Icons.pets,  // ドラゴンの胴体として使用
-                                          size: 100,
-                                          color: _currentHp <= 0 ? Colors.grey : Colors.red[800],
-                                        ),
-                                      ),
-                                      // ドラゴンの翼
-                                      Transform.scale(
-                                        scaleX: 1.5,
-                                        child: Icon(
-                                          Icons.expand_less,  // 翼として使用
-                                          size: 140,
-                                          color: _currentHp <= 0 ? Colors.grey[700] : Colors.red[900],
-                                        ),
-                                      ),
-                                      // ドラゴンの頭
-                                      Positioned(
-                                        top: 50,
-                                        child: Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: _currentHp <= 0 ? Colors.grey[600] : Colors.red[700],
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withOpacity(0.3),
-                                                blurRadius: 4,
-                                              ),
-                                            ],
-                                          ),
-                                          child: Center(
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              children: [
-                                                Container(
-                                                  width: 5,
-                                                  height: 5,
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    color: _currentHp <= 0 ? Colors.grey[400] : Colors.yellow,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Container(
-                                                  width: 5,
-                                                  height: 5,
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    color: _currentHp <= 0 ? Colors.grey[400] : Colors.yellow,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  // 新しいドラゴンウィジェット
+                                  DragonBossWidget(
+                                    isDead: _currentHp <= 0,
+                                    shakeOffset: _bossShakeAnimation.value,
+                                    onHit: () {
+                                      // ヒット時の処理
+                                      _bossAnimationController.forward().then((_) {
+                                        _bossAnimationController.reverse();
+                                      });
+                                    },
                                   ),
+                                  // ボスの攻撃エフェクト
+                                  if (_showBossAttackEffect)
+                                    BossAttackEffect(
+                                      attackType: _currentBossAttack,
+                                      onAnimationComplete: () {
+                                        if (mounted) {
+                                          setState(() {
+                                            _showBossAttackEffect = false;
+                                          });
+                                        }
+                                      },
+                                    ),
                                   // レベル表示
                                   Positioned(
                                     top: 20,
@@ -469,9 +763,9 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                       );
                     }),
                     
-                    // HP表示
+                    // HP表示（位置を調整）
                     Positioned(
-                      top: 40,
+                      bottom: 20,  // topからbottomに変更
                       left: 20,
                       right: 20,
                       child: Column(
@@ -552,6 +846,118 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                 ),
                 child: Column(
                   children: [
+                    // プレイヤーHP表示
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.green.shade900.withOpacity(0.8),
+                            Colors.green.shade800.withOpacity(0.8),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: Colors.green.shade400.withOpacity(0.5),
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.person,
+                                    color: Colors.green[300],
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'プレイヤーHP',
+                                    style: TextStyle(
+                                      color: Colors.green[200],
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                '$_playerCurrentHp / $_playerMaxHp',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Stack(
+                            children: [
+                              Container(
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.5),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 500),
+                                height: 20,
+                                width: MediaQuery.of(context).size.width * 0.8 * 
+                                       (_playerCurrentHp / _playerMaxHp),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: _playerCurrentHp / _playerMaxHp > 0.5
+                                        ? [Colors.green[400]!, Colors.green[600]!]
+                                        : _playerCurrentHp / _playerMaxHp > 0.2
+                                            ? [Colors.orange[400]!, Colors.orange[600]!]
+                                            : [Colors.red[400]!, Colors.red[600]!],
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: _playerCurrentHp / _playerMaxHp > 0.5
+                                          ? Colors.green.withOpacity(0.5)
+                                          : _playerCurrentHp / _playerMaxHp > 0.2
+                                              ? Colors.orange.withOpacity(0.5)
+                                              : Colors.red.withOpacity(0.5),
+                                      blurRadius: 8,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: Center(
+                                  child: Text(
+                                    '${(_playerCurrentHp / _playerMaxHp * 100).toStringAsFixed(0)}%',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      shadows: [
+                                        Shadow(
+                                          color: Colors.black,
+                                          blurRadius: 2,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    
                     // ステータス
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -626,12 +1032,120 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                         );
                       },
                     ),
+                    // 防御ボタンを追加
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // 防御モードボタン
+                        Consumer<PlayerDefenseService>(
+                          builder: (context, defense, _) {
+                            return GestureDetector(
+                              onTap: () {
+                                defense.toggleDefenseMode();
+                                _soundManager.playSE('open');
+                              },
+                              child: Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: defense.isDefending
+                                      ? Colors.blue.withOpacity(0.8)
+                                      : Colors.grey.withOpacity(0.6),
+                                  border: Border.all(
+                                    color: defense.isDefending
+                                        ? Colors.lightBlue
+                                        : Colors.grey,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.shield,
+                                      color: Colors.white,
+                                      size: 30,
+                                    ),
+                                    Text(
+                                      defense.isDefending ? '防御中' : '防御',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        
+                        // パーフェクトガードボタン
+                        Consumer<PlayerDefenseService>(
+                          builder: (context, defense, _) {
+                            return GestureDetector(
+                              onTap: defense.isPerfectGuardActive
+                                  ? null
+                                  : () {
+                                      defense.activatePerfectGuard();
+                                      _soundManager.playSE('special');
+                                    },
+                              child: Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: defense.isPerfectGuardActive
+                                      ? Colors.purple.withOpacity(0.8)
+                                      : Colors.deepPurple.withOpacity(0.6),
+                                  border: Border.all(
+                                    color: defense.isPerfectGuardActive
+                                        ? Colors.purpleAccent
+                                        : Colors.deepPurple,
+                                    width: 2,
+                                  ),
+                                  boxShadow: defense.isPerfectGuardActive
+                                      ? [
+                                          BoxShadow(
+                                            color: Colors.purpleAccent,
+                                            blurRadius: 20,
+                                            spreadRadius: 2,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.security,
+                                      color: Colors.white,
+                                      size: 30,
+                                    ),
+                                    Text(
+                                      'P.ガード',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

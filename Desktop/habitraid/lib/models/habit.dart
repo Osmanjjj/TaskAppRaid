@@ -40,6 +40,21 @@ class Habit {
   final DateTime? lastCompletedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+  
+  // 追加プロパティ
+  bool get isCompletedToday {
+    if (lastCompletedAt == null) return false;
+    final now = DateTime.now();
+    return lastCompletedAt!.year == now.year &&
+           lastCompletedAt!.month == now.month &&
+           lastCompletedAt!.day == now.day;
+  }
+  
+  DateTime? get nextDueDate {
+    // シンプルな実装: 今日の終わりを返す
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, 23, 59, 59);
+  }
 
   Habit({
     required this.id,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:provider/provider.dart';
+import 'services/monster_attack_service.dart';
 // import 'package:firebase_core/firebase_core.dart'; // 一時的に無効化
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
@@ -52,13 +54,16 @@ class MyApp extends StatelessWidget {
       ),
     );
     
-    return GlobalErrorHandler(
-      child: MaterialApp(
-        title: 'HabitRaid',
-        debugShowCheckedModeBanner: false,
-        theme: GameTheme.darkTheme,
-        themeMode: ThemeMode.dark,
-        home: const AuthWrapper(),
+    return ChangeNotifierProvider(
+      create: (_) => MonsterAttackService()..initialize(),
+      child: GlobalErrorHandler(
+        child: MaterialApp(
+          title: 'HabitRaid',
+          debugShowCheckedModeBanner: false,
+          theme: GameTheme.darkTheme,
+          themeMode: ThemeMode.dark,
+          home: const AuthWrapper(),
+        ),
       ),
     );
   }

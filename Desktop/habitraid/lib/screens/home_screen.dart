@@ -11,6 +11,10 @@ import '../widgets/level_up_animation.dart';
 import '../utils/level_calculator.dart';
 import '../services/streak_service.dart';
 import '../widgets/habit_completion_animation.dart';
+import '../services/monster_attack_service.dart';
+import '../widgets/player_status_widget.dart';
+import '../widgets/battle_damage_effect.dart';
+import 'package:provider/provider.dart';
 import 'habits/habits_list_screen.dart';
 import 'battle/battle_points_screen.dart';
 import 'gacha_screen_simple.dart';
@@ -43,10 +47,13 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   Set<String> _completedHabitIds = {};  // 今日完了した習慣のIDを記録
   Map<String, int> _habitStreaks = {};  // 各習慣のストリーク数
+  late MonsterAttackService _monsterAttackService;
 
   @override
   void initState() {
     super.initState();
+    _monsterAttackService = MonsterAttackService();
+    _monsterAttackService.initialize();
     _loadUserData();
     _loadCompletedHabits();
     _loadStreaks();
@@ -435,6 +442,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // プレイヤーステータスウィジェット
+        const PlayerStatusWidget(),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
@@ -880,6 +890,10 @@ class _HomeScreenState extends State<HomeScreen> {
       print('=== ポイント更新処理終了 ===\n');
 
       print('=== 習慣完了処理完了 ===\n');
+      
+      // モンスター攻撃システムに通知
+      final isPerfect = newStreak >= 7; // 7日以上連続でパーフェクト
+      await _monsterAttackService.onHabitCompleted(isPerfect: isPerfect);
 
       if (mounted) {
         HapticFeedback.mediumImpact();
@@ -901,6 +915,31 @@ class _HomeScreenState extends State<HomeScreen> {
           
           // アニメーション後に少し待機
           await Future.delayed(const Duration(milliseconds: 300));
+        }
+        
+        // シールド獲得アニメーションを表示
+        if (isPerfect) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('🛡️ パーフェクト！+15シールド獲得'),
+              backgroundColor: Colors.blue,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('🛡️ +10シールド獲得'),
+              backgroundColor: Colors.blue[700],
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+          );
         }
         
         // 完了ダイアログを表示（ストリーク情報付き）
