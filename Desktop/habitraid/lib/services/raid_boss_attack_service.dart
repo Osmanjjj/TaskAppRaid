@@ -430,7 +430,150 @@ class RaidBossAttackService extends ChangeNotifier {
   
   // 時限爆弾攻撃
   Future<void> _executeTimeBombAttack(BossAttack attack) async {
-    // 実装予定
+    // 時限爆弾を設置
+    final bombId = DateTime.now().millisecondsSinceEpoch.toString();
+    final detonationTime = DateTime.now().add(Duration(minutes: 5));
+    
+    // プレイヤーに警告
+    NotificationService.showNotification(
+      title: '💣 時限爆弾設置！',
+      body: '5分後に爆発！タスクを3つ完了して解除しよう！',
+      id: bombId.hashCode,
+      payload: 'time_bomb:$bombId',
+    );
+    
+    // サウンドエフェクト
+    await soundManager.playSE('error');
+    soundManager.playHaptic(HapticType.heavy);
+    
+    // データベースに爆弾情報を保存
+    try {
+      await supabase.from('time_bombs').insert({
+        'id': bombId,
+        'boss_id': _currentBossName,
+        'damage': attack.baseDamage,
+        'detonation_time': detonationTime.toIso8601String(),
+        'defuse_requirement': 3, // 3タスク完了で解除
+        'is_active': true,
+      });
+    } catch (e) {
+      print('時限爆弾保存エラー: $e');
+    }
+    
+    // カウントダウン開始
+    Timer.periodic(Duration(minutes: 1), (timer) async {
+      final remaining = detonationTime.difference(DateTime.now()).inMinutes;
+      
+      if (remaining <= 0) {
+        timer.cancel();
+        await _detonateBomb(bombId, attack);
+      } else if (remaining == 1) {
+        // 1分前警告
+        NotificationService.showNotification(
+          title: '⚠️ 爆発まで1分！',
+          body: '急いでタスクを完了しよう！',
+          id: '$bombId-warning'.hashCode,
+        );
+      }
+    });
+  }
+  
+  // 爆弾爆発処理
+  Future<void> _detonateBomb(String bombId, BossAttack attack) async {
+    try {
+      // 爆弾がまだアクティブか確認
+      final bombResponse = await supabase
+          .from('time_bombs')
+          .select()
+          .eq('id', bombId)
+          .single();
+      
+      if (bombResponse['is_active'] != true) {
+        return; // 既に解除済み
+      }
+      
+      // 完了タスク数を確認
+      final userId = supabase.auth.currentUser?.id;
+      if (userId != null) {
+        final logsResponse = await supabase
+            .from('habit_logs')
+            .select()
+            .eq('user_id', userId)
+            .gte('completed_at', DateTime.now().subtract(Duration(minutes: 5)).toIso8601String());
+        
+        final completedTasks = (logsResponse as List).length;
+        
+        if (completedTasks >= 3) {
+          // 爆弾解除成功
+          await _defuseBomb(bombId);
+          return;
+        }
+      }
+      
+      // 爆発ダメージ
+      final damage = _calculateDamage(attack.baseDamage * 2); // 2倍ダメージ
+      
+      // 全プレイヤーにダメージ
+      for (final playerId in _players.keys) {
+        await _damagePlayer(playerId, damage);
+      }
+      
+      // エフェクト
+      await soundManager.playCompoundEffect(CompoundEffect.levelUp);
+      
+      // 通知
+      NotificationService.showNotification(
+        title: '💥 時限爆弾爆発！',
+        body: '全員に${damage}の大ダメージ！',
+        id: '$bombId-explode'.hashCode,
+      );
+      
+      // 爆弾を非アクティブ化
+      await supabase
+          .from('time_bombs')
+          .update({'is_active': false})
+          .eq('id', bombId);
+      
+    } catch (e) {
+      print('爆弾爆発処理エラー: $e');
+    }
+  }
+  
+  // 爆弾解除処理
+  Future<void> _defuseBomb(String bombId) async {
+    try {
+      await supabase
+          .from('time_bombs')
+          .update({'is_active': false, 'defused': true})
+          .eq('id', bombId);
+      
+      // 解除成功通知
+      NotificationService.showNotification(
+        title: '✨ 爆弾解除成功！',
+        body: 'タスク完了により時限爆弾を解除しました！',
+        id: '$bombId-defused'.hashCode,
+      );
+      
+      await soundManager.playSE('success');
+      
+      // 報酬付与
+      final userId = supabase.auth.currentUser?.id;
+      if (userId != null) {
+        final crystalResponse = await supabase
+            .from('crystals')
+            .select('amount')
+            .eq('user_id', userId)
+            .single();
+        
+        final currentAmount = crystalResponse['amount'] ?? 0;
+        await supabase
+            .from('crystals')
+            .update({'amount': currentAmount + 5})
+            .eq('user_id', userId);
+      }
+    } catch (e) {
+      print('爆弾解除処理エラー: $e');
+    }
   }
   
   // ダメージ計算
@@ -496,7 +639,77 @@ class RaidBossAttackService extends ChangeNotifier {
   
   // ストリーク減少
   Future<void> _reducePlayerStreak(String playerId, int days) async {
-    // 実装予定：Supabaseのストリークデータを更新
+    try {
+      // 現在のストリーク情報を取得
+      final streaksResponse = await supabase
+          .from('habit_streaks')
+          .select()
+          .eq('user_id', playerId);
+      
+      if (streaksResponse == null || (streaksResponse as List).isEmpty) {
+        return;
+      }
+      
+      // 各習慣のストリークを減少
+      for (final streak in streaksResponse) {
+        final currentStreak = streak['current_streak'] ?? 0;
+        final newStreak = math.max(0, currentStreak - days);
+        
+        await supabase
+            .from('habit_streaks')
+            .update({
+              'current_streak': newStreak,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('id', streak['id']);
+        
+        // ストリークが途切れた場合の通知
+        if (currentStreak > 0 && newStreak == 0) {
+          final habitResponse = await supabase
+              .from('habits')
+              .select('title')
+              .eq('id', streak['habit_id'])
+              .single();
+          
+          NotificationService.showNotification(
+            title: '💔 ストリーク終了',
+            body: '「${habitResponse['title']}」のストリークが途切れました',
+            id: streak['id'].hashCode,
+          );
+        }
+      }
+      
+      // ペナルティ履歴を記録
+      await supabase.from('penalty_history').insert({
+        'user_id': playerId,
+        'penalty_type': 'streak_reduction',
+        'penalty_value': days,
+        'reason': 'boss_attack',
+        'applied_at': DateTime.now().toIso8601String(),
+      });
+      
+      // ユーザーテーブルの総ストリークも更新
+      final userResponse = await supabase
+          .from('users')
+          .select('total_streak')
+          .eq('id', playerId)
+          .single();
+      
+      if (userResponse != null) {
+        final currentTotal = userResponse['total_streak'] ?? 0;
+        final newTotal = math.max(0, currentTotal - days);
+        
+        await supabase
+            .from('users')
+            .update({'total_streak': newTotal})
+            .eq('id', playerId);
+      }
+      
+      print('ストリーク減少処理完了: $playerId - $days日減少');
+      
+    } catch (e) {
+      print('ストリーク減少エラー: $e');
+    }
   }
   
   // プレイヤー登録

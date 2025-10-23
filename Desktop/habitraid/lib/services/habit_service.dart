@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/habit.dart';
+import 'notification_service.dart';
 
 class HabitService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -103,7 +104,32 @@ class HabitService {
         'target_days': frequencyDetails?['days'] ?? [1, 2, 3, 4, 5, 6, 0],
       }).select().single();
       
-      return Habit.fromJson(response);
+      final habit = Habit.fromJson(response);
+      
+      // 通知をスケジュール
+      if (reminderTime != null) {
+        final timeParts = reminderTime.split(':');
+        final now = DateTime.now();
+        var scheduledTime = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          int.parse(timeParts[0]),
+          int.parse(timeParts[1]),
+        );
+        
+        // 時刻が過去の場合は翌日にスケジュール
+        if (scheduledTime.isBefore(now)) {
+          scheduledTime = scheduledTime.add(Duration(days: 1));
+        }
+        
+        await NotificationService.scheduleHabitReminder(
+          habit: habit,
+          scheduledTime: scheduledTime,
+        );
+      }
+      
+      return habit;
     } catch (e) {
       throw Exception('Failed to create habit: $e');
     }
@@ -151,7 +177,39 @@ class HabitService {
           .select()
           .single();
       
-      return Habit.fromJson(response);
+      final habit = Habit.fromJson(response);
+      
+      // 通知を更新
+      if (reminderTime != null) {
+        // 既存の通知をキャンセル
+        await NotificationService.cancelHabitReminder(habitId);
+        
+        // 新しい通知をスケジュール
+        final timeParts = reminderTime.split(':');
+        final now = DateTime.now();
+        var scheduledTime = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          int.parse(timeParts[0]),
+          int.parse(timeParts[1]),
+        );
+        
+        // 時刻が過去の場合は翌日にスケジュール
+        if (scheduledTime.isBefore(now)) {
+          scheduledTime = scheduledTime.add(Duration(days: 1));
+        }
+        
+        await NotificationService.scheduleHabitReminder(
+          habit: habit,
+          scheduledTime: scheduledTime,
+        );
+      } else if (isActive == false) {
+        // 習慣が無効化された場合は通知をキャンセル
+        await NotificationService.cancelHabitReminder(habitId);
+      }
+      
+      return habit;
     } catch (e) {
       throw Exception('Failed to update habit: $e');
     }
@@ -162,6 +220,9 @@ class HabitService {
     try {
       final userId = _supabase.auth.currentUser?.id;
       if (userId == null) throw Exception('User not logged in');
+      
+      // 通知をキャンセル
+      await NotificationService.cancelHabitReminder(habitId);
       
       await _supabase
           .from('habits')

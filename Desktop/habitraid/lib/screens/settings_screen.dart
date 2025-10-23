@@ -366,8 +366,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: Colors.purple,
               ),
             ),
-            title: const Text('プレミアムプラン'),
-            subtitle: const Text('広告非表示・結晶2倍・限定機能'),
+            title: const Text('HabitRaid Pro'),
+            subtitle: const Text('広告非表示・結晶2倍・レイド報酬2倍'),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
@@ -375,7 +375,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Text(
-                '月額500円',
+                '月額650円',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 12,

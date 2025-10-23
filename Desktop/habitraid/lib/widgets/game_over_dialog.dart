@@ -150,7 +150,7 @@ class _GameOverDialogState extends State<GameOverDialog>
                         // リトライボタン
                         _buildButton(
                           onPressed: widget.onRetry,
-                          color: GameTheme.accentGreen,
+                          color: GameTheme.mysticGreen,
                           icon: Icons.refresh,
                           label: 'リトライ',
                           subtitle: 'タスクを完了して復活',

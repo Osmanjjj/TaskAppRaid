@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/raid.dart';
+import '../models/raid_boss.dart';
+import '../services/raid_scheduler.dart';
 import '../widgets/raid_battle_widget.dart';
 import '../widgets/epic_raid_boss_widget.dart';
+import '../widgets/simple_boss_visual.dart';
 import '../theme/game_theme.dart';
+import '../services/defeat_penalty_service.dart';
 import 'raid_battle_screen.dart';
 
 class RaidScreen extends StatefulWidget {
@@ -36,62 +40,68 @@ class _RaidScreenState extends State<RaidScreen>
     setState(() => _isLoading = true);
     
     try {
-      // TODO: 実際のAPI呼び出しに置き換え
-      await Future.delayed(const Duration(seconds: 1));
+      // 今日のボスを取得
+      final todaysBoss = RaidScheduler.getTodaysBoss();
+      final isRaidActive = RaidScheduler.isRaidActive();
       
-      // サンプルデータ
-      final sampleRaids = [
-        RaidBattle(
+      // アクティブなレイドバトルを作成
+      final activeRaids = <RaidBattle>[];
+      if (isRaidActive) {
+        activeRaids.add(RaidBattle(
           id: '1',
-          bossId: 'boss1',
-          bossName: '古代のドラゴン',
-          difficulty: 'legendary',
-          totalHp: 100000,
-          currentHp: 75000,
+          bossId: todaysBoss.id,
+          bossName: todaysBoss.name,
+          difficulty: todaysBoss.difficulty,
+          totalHp: todaysBoss.hp,
+          currentHp: todaysBoss.currentHp,
           startTime: DateTime.now().subtract(const Duration(minutes: 30)),
           endTime: DateTime.now().add(const Duration(minutes: 90)),
           status: 'active',
           participantCount: 45,
-          totalDamage: 25000,
+          totalDamage: todaysBoss.hp - todaysBoss.currentHp,
           createdAt: DateTime.now().subtract(const Duration(hours: 1)),
           updatedAt: DateTime.now(),
-        ),
+        ));
+      }
+      
+      // 過去のレイドバトル（履歴用のサンプルデータ）
+      final completedRaids = [
         RaidBattle(
           id: '2',
-          bossId: 'boss2',
-          bossName: '氷の魔王',
-          difficulty: 'epic',
-          totalHp: 75000,
-          currentHp: 30000,
-          startTime: DateTime.now().subtract(const Duration(minutes: 45)),
-          endTime: DateTime.now().add(const Duration(minutes: 75)),
-          status: 'active',
-          participantCount: 82,
-          totalDamage: 45000,
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-          updatedAt: DateTime.now(),
+          bossId: SlimeKing.create().id,
+          bossName: SlimeKing.create().name,
+          difficulty: 'easy',
+          totalHp: 10000,
+          currentHp: 0,
+          startTime: DateTime.now().subtract(const Duration(days: 1, hours: 20)),
+          endTime: DateTime.now().subtract(const Duration(days: 1, hours: 18)),
+          status: 'completed',
+          participantCount: 120,
+          totalDamage: 10000,
+          createdAt: DateTime.now().subtract(const Duration(days: 1, hours: 20)),
+          updatedAt: DateTime.now().subtract(const Duration(days: 1, hours: 18)),
         ),
         RaidBattle(
           id: '3',
-          bossId: 'boss3',
-          bossName: '闇の帝王',
-          difficulty: 'hard',
-          totalHp: 50000,
+          bossId: FireGuardian.create().id,
+          bossName: FireGuardian.create().name,
+          difficulty: 'normal',
+          totalHp: 15000,
           currentHp: 0,
-          startTime: DateTime.now().subtract(const Duration(hours: 3)),
-          endTime: DateTime.now().subtract(const Duration(minutes: 30)),
+          startTime: DateTime.now().subtract(const Duration(days: 2, hours: 20)),
+          endTime: DateTime.now().subtract(const Duration(days: 2, hours: 18)),
           status: 'completed',
-          participantCount: 120,
-          totalDamage: 50000,
-          createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-          updatedAt: DateTime.now().subtract(const Duration(minutes: 30)),
+          participantCount: 89,
+          totalDamage: 15000,
+          createdAt: DateTime.now().subtract(const Duration(days: 2, hours: 20)),
+          updatedAt: DateTime.now().subtract(const Duration(days: 2, hours: 18)),
         ),
       ];
       
       if (mounted) {
         setState(() {
-          _activeRaids = sampleRaids.where((r) => r.status == 'active').toList();
-          _completedRaids = sampleRaids.where((r) => r.status != 'active').toList();
+          _activeRaids = activeRaids;
+          _completedRaids = completedRaids;
         });
       }
     } catch (e) {
@@ -739,13 +749,88 @@ class _RaidDetailDialog extends StatelessWidget {
                         );
                         
                         if (result == true && context.mounted) {
-                          // バトル画面に遷移
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => RaidBattleScreen(raid: raid),
-                            ),
-                          );
+                          // 敗北ペナルティサービスを確認
+                          final penaltyService = DefeatPenaltyService();
+                          await penaltyService.initialize();
+                          
+                          if (!penaltyService.canBattle) {
+                            // クールダウン中
+                            final option = await penaltyService.checkRevivalOptions();
+                            final cooldown = penaltyService.remainingCooldown;
+                            
+                            if (context.mounted) {
+                              showDialog(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  backgroundColor: GameTheme.darkBackground,
+                                  title: const Text(
+                                    '⏰ クールダウン中',
+                                    style: TextStyle(color: Colors.orange, fontSize: 20),
+                                  ),
+                                  content: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.timer_off,
+                                        size: 60,
+                                        color: Colors.orange,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        '次の戦闘まで: ${cooldown.inMinutes}分${cooldown.inSeconds % 60}秒',
+                                        style: const TextStyle(color: Colors.white),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      if (option != null && option.type == RevivalType.freeToken && penaltyService.reviveTokens > 0) ...[
+                                        const SizedBox(height: 16),
+                                        ElevatedButton.icon(
+                                          onPressed: () async {
+                                            final success = await penaltyService.performRevival(RevivalType.freeToken);
+                                            if (success && context.mounted) {
+                                              Navigator.of(context).pop();
+                                              // バトル画面に遷移
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (context) => RaidBattleScreen(raid: raid),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.favorite),
+                                          label: Text('無料復活 (残り${penaltyService.reviveTokens}回)'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: Text(
+                                        '戻る',
+                                        style: const TextStyle(color: Colors.grey),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                          } else {
+                            // バトル画面に遷移
+                            if (context.mounted) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => RaidBattleScreen(raid: raid),
+                                ),
+                              );
+                            }
+                          }
+                          
+                          penaltyService.dispose();
                         }
                       },
                       borderRadius: BorderRadius.circular(12),

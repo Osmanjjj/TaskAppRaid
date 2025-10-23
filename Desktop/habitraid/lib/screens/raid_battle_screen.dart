@@ -8,11 +8,34 @@ import '../services/sound_manager.dart';
 import '../services/raid_boss_attack_service.dart';
 import '../services/player_defense_service.dart';
 import '../services/monster_attack_service.dart';
+import '../services/defeat_penalty_service.dart';
 import '../widgets/boss_attack_warning_widget.dart';
+import '../widgets/game_over_dialog.dart';
 import '../widgets/player_status_widget.dart';
 import '../widgets/battle_damage_effect.dart';
 import '../widgets/dragon_boss_widget.dart';
 import '../widgets/boss_attack_effect.dart';
+import '../models/character_skill.dart';
+import '../services/bp_service.dart';
+import '../services/skill_cooldown_service.dart';
+import '../widgets/skill_animation_widget.dart';
+import '../services/mvp_gacha_service.dart';
+import '../widgets/guard_effect_widget.dart';
+import '../widgets/guard_border_effect.dart';
+
+// Helper classes
+class _DamageNumber {
+  final int damage;
+  final Offset position;
+  final bool isOtherPlayer;
+  final DateTime timestamp;
+  
+  _DamageNumber({
+    required this.damage,
+    required this.position,
+    this.isOtherPlayer = false,
+  }) : timestamp = DateTime.now();
+}
 
 class RaidBattleScreen extends StatefulWidget {
   final RaidBattle raid;
@@ -32,6 +55,7 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
   RaidBossAttackService? _bossAttackService;
   PlayerDefenseService? _defenseService;
   MonsterAttackService? _monsterService;
+  DefeatPenaltyService? _defeatPenaltyService;
   late AnimationController _attackAnimationController;
   late AnimationController _damageAnimationController;
   late AnimationController _bossAnimationController;
@@ -54,8 +78,18 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
   int _playerCurrentHp = 1000;
   
   // バトルポイント関連
-  int _availableBattlePoints = 100; // TODO: 実際のポイントを取得
-  int _attackCost = 10;
+  int _currentBP = 0;
+  final BPService _bpService = BPService();
+  final SkillCooldownService _cooldownService = SkillCooldownService();
+  
+  // キャラクターとスキル関連
+  String _selectedCharacterId = 'char_001'; // デフォルトキャラクター
+  List<CharacterSkill> _availableSkills = [];
+  Map<String, Duration?> _skillCooldowns = {};
+  
+  // ガードエフェクト関連
+  bool _showGuardEffect = false;
+  bool _showGuardBlockEffect = false;
   
   @override
   void initState() {
@@ -66,9 +100,16 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     _bossAttackService = RaidBossAttackService();
     _defenseService = PlayerDefenseService();
     _monsterService = MonsterAttackService();
+    _defeatPenaltyService = DefeatPenaltyService();
+    
+    // 敗北ペナルティサービスの初期化
+    _initializeDefeatPenalty();
     
     // 非同期初期化とデバッグ攻撃
     _initializeServices();
+    
+    // BP とスキルの初期化
+    _loadBPAndSkills();
     
     // ボスの攻撃タイマー開始
     _startBossAttacks();
@@ -128,10 +169,146 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     _bossAttackService?.dispose();
     _defenseService?.dispose();
     _monsterService?.dispose();
+    _defeatPenaltyService?.dispose();
     _bossAttackService = null;
     _defenseService = null;
     _monsterService = null;
+    _defeatPenaltyService = null;
     super.dispose();
+  }
+  
+  // 敗北ペナルティサービスの初期化
+  Future<void> _initializeDefeatPenalty() async {
+    if (_defeatPenaltyService != null) {
+      await _defeatPenaltyService!.initialize();
+      
+      // クールダウン中かチェック
+      if (!_defeatPenaltyService!.canBattle) {
+        // クールダウン中なので復活オプションを表示
+        _showRevivalOptions();
+      }
+    }
+  }
+  
+  // 復活オプションダイアログを表示
+  Future<void> _showRevivalOptions() async {
+    final option = await _defeatPenaltyService!.checkRevivalOptions();
+    
+    if (!mounted) return;
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => WillPopScope(
+        onWillPop: () async => false,
+        child: AlertDialog(
+          backgroundColor: GameTheme.darkBackground,
+          title: const Text(
+            '⏰ クールダウン中',
+            style: TextStyle(color: Colors.orange, fontSize: 24),
+            textAlign: TextAlign.center,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.timer_off,
+                size: 80,
+                color: Colors.orange,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '残り時間: ${_defeatPenaltyService!.remainingCooldown.inMinutes}分${_defeatPenaltyService!.remainingCooldown.inSeconds % 60}秒',
+                style: const TextStyle(color: Colors.white, fontSize: 18),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              if (option != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: GameTheme.primaryGold),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        option.description,
+                        style: const TextStyle(color: Colors.white, fontSize: 16),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (option.requirement != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          option.requirement!,
+                          style: TextStyle(color: GameTheme.primaryGold, fontSize: 14),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (option.type == RevivalType.freeToken && _defeatPenaltyService!.reviveTokens > 0)
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final success = await _defeatPenaltyService!.performRevival(RevivalType.freeToken);
+                      if (success && mounted) {
+                        Navigator.of(context).pop();
+                        // バトルを再開
+                        setState(() {
+                          _playerCurrentHp = _playerMaxHp;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.favorite),
+                    label: Text('無料復活 (残り${_defeatPenaltyService!.reviveTokens}回)'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop(); // バトル画面も閉じる
+              },
+              child: Text(
+                '戻る',
+                style: const TextStyle(color: Colors.grey),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Future<void> _loadBPAndSkills() async {
+    // BP初期化
+    await _bpService.initializeBP();
+    _currentBP = await _bpService.getCurrentBP();
+    
+    // メインキャラクターのスキル取得
+    _availableSkills = CharacterSkills.getSkillsForCharacter(_selectedCharacterId);
+    
+    // クールダウン状態の取得
+    for (final skill in _availableSkills) {
+      final cooldown = await _cooldownService.getCooldownRemaining(
+        _selectedCharacterId,
+        skill.id,
+      );
+      _skillCooldowns[skill.id] = cooldown;
+    }
+    
+    if (mounted) {
+      setState(() {});
+    }
   }
   
   Future<void> _initializeServices() async {
@@ -210,11 +387,49 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
           attack.baseDamage,
         );
         
-        if (!defenseResult.dodged) {
-          // ダメージを受けた場合の演出
-          _bossAnimationController.forward().then((_) {
-            _bossAnimationController.reverse();
-          });
+        if (defenseResult.dodged) {
+          // 回避成功時のエフェクト
+          if (mounted) {
+            setState(() {
+              _showGuardEffect = true;
+            });
+            _soundManager.playSE('dodge'); // 回避音
+            
+            // 1秒後にエフェクトを非表示
+            Future.delayed(const Duration(seconds: 1), () {
+              if (mounted) {
+                setState(() {
+                  _showGuardEffect = false;
+                });
+              }
+            });
+          }
+        } else {
+          // ダメージを受けた場合
+          if (defenseResult.blocked) {
+            // ガード成功時のエフェクト
+            if (mounted) {
+              setState(() {
+                _showGuardBlockEffect = true;
+              });
+              _soundManager.playSE('guard'); // ガード音
+              
+              // 0.5秒後にエフェクトを非表示
+              Future.delayed(const Duration(milliseconds: 500), () {
+                if (mounted) {
+                  setState(() {
+                    _showGuardBlockEffect = false;
+                  });
+                }
+              });
+            }
+          } else {
+            // 通常ダメージ時の演出
+            _bossAnimationController.forward().then((_) {
+              _bossAnimationController.reverse();
+            });
+            _soundManager.playSE('damage'); // ダメージ音
+          }
           
           // ダメージ表示
           if (mounted) {
@@ -252,16 +467,160 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     });
   }
   
+  // スキル使用
+  Future<void> _useSkill(CharacterSkill skill) async {
+    if (_isAttacking) return;
+    
+    // BP確認
+    if (_currentBP < skill.bpCost) {
+      _soundManager.playSE('error');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('BPが不足しています！（必要: ${skill.bpCost} BP）'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+    
+    // クールダウン確認
+    final canUse = await _cooldownService.canUseSkill(_selectedCharacterId, skill.id);
+    if (!canUse) {
+      _soundManager.playSE('error');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('スキルはクールダウン中です'),
+          backgroundColor: Colors.orange,
+          duration: Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+    
+    setState(() => _isAttacking = true);
+    
+    // スキルアニメーション表示
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.transparent,
+      builder: (context) => SkillAnimationWidget(
+        skill: skill,
+        onAnimationComplete: () {
+          Navigator.of(context).pop();
+        },
+      ),
+    );
+    
+    // BP消費
+    final bpConsumed = await _bpService.consumeBP(skill.bpCost);
+    if (!bpConsumed) {
+      setState(() => _isAttacking = false);
+      return;
+    }
+    
+    // ダメージ計算
+    final baseDamage = 100;
+    final damage = (baseDamage * skill.damageMultiplier).toInt();
+    
+    // 特殊効果処理
+    if (skill.effect.contains('回復')) {
+      // 回復スキル
+      setState(() {
+        _playerCurrentHp = (_playerCurrentHp + (_playerMaxHp * 0.3).toInt())
+            .clamp(0, _playerMaxHp);
+      });
+      _soundManager.playSE('heal');
+    } else if (skill.effect.contains('防御無視')) {
+      // 防御無視攻撃
+      _dealDamage((damage * 1.5).toInt());
+    } else if (skill.effect.contains('連続攻撃')) {
+      // 連続攻撃
+      final hits = skill.effect.contains('5連続') ? 5 : 2;
+      for (int i = 0; i < hits; i++) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        _dealDamage(damage ~/ hits);
+      }
+    } else {
+      // 通常ダメージ
+      _dealDamage(damage);
+    }
+    
+    // スキル使用記録
+    await _cooldownService.recordSkillUsage(_selectedCharacterId, skill);
+    
+    // クールダウン更新
+    if (skill.cooldown != null) {
+      _skillCooldowns[skill.id] = skill.cooldown;
+    }
+    
+    // BP更新
+    _currentBP = await _bpService.getCurrentBP();
+    
+    setState(() => _isAttacking = false);
+  }
+  
+  void _dealDamage(int damage) {
+    setState(() {
+      _currentHp = (_currentHp - damage).clamp(0, widget.raid.totalHp);
+      _totalDamageDealt += damage;
+      _comboCount++;
+    });
+    
+    // ダメージ数値表示
+    _damageNumbers.add(
+      _DamageNumber(
+        damage: damage,
+        position: Offset(
+          MediaQuery.of(context).size.width / 2 - 50 + 
+          (DateTime.now().millisecondsSinceEpoch % 100 - 50),
+          300,
+        ),
+        isOtherPlayer: false,
+      ),
+    );
+    
+    // アニメーション
+    _attackAnimationController.forward().then((_) {
+      _attackAnimationController.reverse();
+    });
+    _bossAnimationController.forward().then((_) {
+      _bossAnimationController.reverse();
+    });
+    _damageAnimationController.forward();
+    
+    // サウンド
+    _soundManager.playSE(damage > 200 ? 'special' : 'attack');
+    _soundManager.playHaptic(HapticType.medium);
+    
+    // ボス撃破チェック
+    if (_currentHp <= 0) {
+      _onBossDefeated();
+    }
+    
+    // ダメージ数値のクリーンアップ
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _damageNumbers.removeWhere((d) => 
+            DateTime.now().difference(d.timestamp).inSeconds > 2
+          );
+        });
+      }
+    });
+  }
+  
   void _performAttack() async {
     // デバッグログ
-    print('Attack button pressed - BP: $_availableBattlePoints, Cost: $_attackCost, isAttacking: $_isAttacking');
+    print('Attack button pressed - BP: $_currentBP, Cost: 10, isAttacking: $_isAttacking');
     
     if (_isAttacking) {
       print('Already attacking');
       return;
     }
     
-    if (_availableBattlePoints < _attackCost) {
+    if (_currentBP < 10) {
       print('Not enough BP');
       // BP不足の通知
       _soundManager.playSE('error');
@@ -282,7 +641,7 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     
     setState(() {
       _isAttacking = true;
-      _availableBattlePoints -= _attackCost;
+      // BP消費は_useSkillメソッドで行うのでここでは不要
       _comboCount++;
     });
     
@@ -361,9 +720,12 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     });
   }
   
-  void _onPlayerDefeated() {
+  void _onPlayerDefeated() async {
     _bossAttackTimer?.cancel();
     _autoAttackTimer?.cancel();
+    
+    // 敗北を記録
+    await _defeatPenaltyService?.recordDefeat();
     
     showDialog(
       context: context,
@@ -502,47 +864,84 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
     );
   }
   
-  @override
-  Widget build(BuildContext context) {
-    final hpPercentage = _currentHp / widget.raid.totalHp;
-    
-    return Scaffold(
-      backgroundColor: GameTheme.darkBackground,
-      appBar: AppBar(
-        title: Text('${widget.raid.bossName} 討伐戦'),
-        backgroundColor: Colors.red.shade900,
-        actions: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Row(
-                children: [
-                  Icon(Icons.flash_on, color: GameTheme.primaryGold, size: 20),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$_availableBattlePoints',
-                    style: TextStyle(
-                      color: GameTheme.primaryGold,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
+  Widget _buildStatCard(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: GameTheme.primaryGold.withOpacity(0.2),
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: GameTheme.primaryGold,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 12,
             ),
           ),
         ],
       ),
-      body: MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: _bossAttackService),
-          ChangeNotifierProvider.value(value: _defenseService),
-          ChangeNotifierProvider.value(value: _monsterService),
-        ],
-        child: Stack(
-          children: [
-            // 背景グラデーション
-            Container(
+    );
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    final hpPercentage = _currentHp / widget.raid.totalHp;
+    
+    return Consumer<PlayerDefenseService>(
+      builder: (context, defenseService, _) {
+        return GuardBorderEffect(
+          isGuarding: defenseService.isDefending,
+          isPerfectGuard: defenseService.isPerfectGuardActive,
+          child: Scaffold(
+            backgroundColor: GameTheme.darkBackground,
+            appBar: AppBar(
+              title: Text('${widget.raid.bossName} 討伐戦'),
+              backgroundColor: Colors.red.shade900,
+              actions: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Row(
+                      children: [
+                        Icon(Icons.flash_on, color: GameTheme.primaryGold, size: 20),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$_currentBP',
+                          style: TextStyle(
+                            color: GameTheme.primaryGold,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            body: MultiProvider(
+              providers: [
+                ChangeNotifierProvider.value(value: _bossAttackService),
+                ChangeNotifierProvider.value(value: _defenseService),
+                ChangeNotifierProvider.value(value: _monsterService),
+              ],
+              child: Stack(
+                children: [
+                  // 背景グラデーション
+                  Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
@@ -658,6 +1057,38 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                 return const SizedBox.shrink();
               },
             ),
+            
+            // ガードエフェクト（プレイヤー前面）
+            if (_showGuardEffect)
+              Positioned(
+                left: MediaQuery.of(context).size.width / 2 - 100,
+                bottom: 200,
+                child: Consumer<PlayerDefenseService>(
+                  builder: (context, defenseService, _) {
+                    return GuardEffectWidget(
+                      isActive: _showGuardEffect,
+                      isPerfectGuard: defenseService.isPerfectGuardActive,
+                      size: 200,
+                    );
+                  },
+                ),
+              ),
+            
+            // ガードブロックエフェクト
+            if (_showGuardBlockEffect)
+              Positioned(
+                left: MediaQuery.of(context).size.width / 2 - 50,
+                bottom: 250,
+                child: GuardBlockEffect(
+                  onComplete: () {
+                    if (mounted) {
+                      setState(() {
+                        _showGuardBlockEffect = false;
+                      });
+                    }
+                  },
+                ),
+              ),
             
             Column(
             children: [
@@ -969,68 +1400,56 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
                     ),
                     const SizedBox(height: 20),
                     
-                    // 攻撃ボタン
-                    AnimatedBuilder(
-                      animation: _attackAnimation,
-                      builder: (context, child) {
-                        return Transform.scale(
-                          scale: _attackAnimation.value,
-                          child: GestureDetector(
-                            onTap: _performAttack,
-                            child: Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: _availableBattlePoints >= _attackCost
-                                      ? [
-                                          Colors.red,
-                                          Colors.red.shade700,
-                                        ]
-                                      : [
-                                          Colors.grey.shade600,
-                                          Colors.grey.shade800,
-                                        ],
-                                ),
-                                boxShadow: [
-                                  if (_isAttacking)
-                                    BoxShadow(
-                                      color: Colors.red,
-                                      blurRadius: 20,
-                                      spreadRadius: 5,
-                                    ),
-                                ],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.flash_on,
-                                    size: 40,
-                                    color: Colors.white,
-                                  ),
-                                  const Text(
-                                    'ATTACK',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    '-$_attackCost BP',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                    // BP表示
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: GameTheme.primaryGold.withOpacity(0.5)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.flash_on, color: Colors.yellow, size: 24),
+                          const SizedBox(width: 8),
+                          Text(
+                            'BP: $_currentBP / ${BPService.MAX_BP}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    
+                    // スキルボタン
+                    Container(
+                      height: 100,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _availableSkills.length,
+                        itemBuilder: (context, index) {
+                          final skill = _availableSkills[index];
+                          final cooldown = _skillCooldowns[skill.id];
+                          final canUse = _currentBP >= skill.bpCost && 
+                                        (cooldown == null || cooldown.inSeconds <= 0);
+                          
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: SkillButton(
+                              skill: skill,
+                              enabled: canUse,
+                              currentBP: _currentBP,
+                              cooldownRemaining: cooldown,
+                              onTap: () => _useSkill(skill),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                     // 防御ボタンを追加
                     const SizedBox(height: 16),
@@ -1147,52 +1566,10 @@ class _RaidBattleScreenState extends State<RaidBattleScreen>
           ],
         ),
       ),
-    );
+    ));
+  },
+);
   }
-  
-  Widget _buildStatCard(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: GameTheme.primaryGold.withOpacity(0.2),
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: GameTheme.primaryGold,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white60,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DamageNumber {
-  final int damage;
-  final Offset position;
-  final bool isOtherPlayer;
-  
-  _DamageNumber({
-    required this.damage,
-    required this.position,
-    this.isOtherPlayer = false,
-  });
 }
 
 class _DamageNumberWidget extends StatefulWidget {
@@ -1304,6 +1681,107 @@ class _DamageNumberWidgetState extends State<_DamageNumberWidget>
           ),
         );
       },
+    );
+  }
+}
+
+// SkillButton widget
+class SkillButton extends StatelessWidget {
+  final CharacterSkill skill;
+  final bool enabled;
+  final int currentBP;
+  final Duration? cooldownRemaining;
+  final VoidCallback onTap;
+
+  const SkillButton({
+    Key? key,
+    required this.skill,
+    required this.enabled,
+    required this.currentBP,
+    this.cooldownRemaining,
+    required this.onTap,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final isOnCooldown = cooldownRemaining != null && cooldownRemaining!.inSeconds > 0;
+    final canAfford = currentBP >= skill.bpCost;
+    
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: enabled 
+              ? Colors.blue.withOpacity(0.8)
+              : Colors.grey.withOpacity(0.5),
+          border: Border.all(
+            color: enabled ? Colors.lightBlue : Colors.grey,
+            width: 2,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.auto_awesome,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    skill.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Text(
+                '${skill.bpCost}',
+                style: TextStyle(
+                  color: canAfford ? Colors.yellow : Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (isOnCooldown)
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${cooldownRemaining!.inSeconds}s',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

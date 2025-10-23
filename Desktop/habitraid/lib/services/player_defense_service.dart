@@ -337,6 +337,9 @@ class DefenseResult {
     required this.countered,
     required this.reduction,
   });
+  
+  // ガードしたかどうかを判定するヘルパープロパティ
+  bool get blocked => reduction > 0 || perfectGuard;
 }
 
 // 防御スキルタイプ

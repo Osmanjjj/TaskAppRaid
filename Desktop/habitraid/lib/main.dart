@@ -3,10 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'services/monster_attack_service.dart';
+import 'services/gemini_ai_service.dart';
+import 'services/player_defense_service.dart';
+import 'services/notification_service.dart';
+import 'services/purchase_manager.dart';
 // import 'package:firebase_core/firebase_core.dart'; // 一時的に無効化
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/database_helper.dart';
 import 'theme/game_theme.dart';
 import 'utils/error_handler.dart';
@@ -28,8 +34,14 @@ void main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
   
-  // RevenueCatを初期化（一時的に無効化）
-  // await RevenueCatService.initialize();
+  // Gemini AIサービスを初期化
+  GeminiAIService.initialize();
+  
+  // 通知サービスを初期化
+  await NotificationService.initialize();
+  
+  // PurchaseManager（RevenueCat）を初期化
+  await PurchaseManager.initialize();
   
   // Analyticsを初期化（一時的に無効化）
   // await AnalyticsService.initialize();
@@ -54,8 +66,15 @@ class MyApp extends StatelessWidget {
       ),
     );
     
-    return ChangeNotifierProvider(
-      create: (_) => MonsterAttackService()..initialize(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => MonsterAttackService()..initialize(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => PlayerDefenseService(),
+        ),
+      ],
       child: GlobalErrorHandler(
         child: MaterialApp(
           title: 'HabitRaid',
@@ -69,11 +88,46 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class AuthWrapper extends StatelessWidget {
+class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
   @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  bool? _hasSeenOnboarding;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkOnboardingStatus();
+  }
+
+  Future<void> _checkOnboardingStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+      _isLoading = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    // オンボーディングをまだ見ていない場合
+    if (_hasSeenOnboarding == false) {
+      return const OnboardingScreen();
+    }
+
     return StreamBuilder<AuthState>(
       stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {

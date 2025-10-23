@@ -12,6 +12,8 @@ class GameTheme {
   static const Color cosmicPurple = Color(0xFF7B2FBF);
   static const Color shadowBlack = Color(0xFF0A0E27);
   static const Color darkBackground = Color(0xFF0A0E27);
+  static const Color background = Color(0xFF0A0E27); // エイリアスを追加
+  static const Color primaryDark = Color(0xFF1A1A2E); // プライマリダークカラーを追加
   
   // レアリティカラー
   static const Color rarityCommon = Color(0xFFB0BEC5);

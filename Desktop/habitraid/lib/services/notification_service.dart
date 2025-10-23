@@ -215,6 +215,85 @@ class NotificationService {
     }
   }
   
+  /// 定期攻撃警告をスケジュール（22:00と23:30）
+  static Future<void> scheduleAttackWarnings() async {
+    try {
+      final now = DateTime.now();
+      
+      // 22:00の警告
+      final warning22 = DateTime(now.year, now.month, now.day, 22, 0);
+      final nextWarning22 = warning22.isBefore(now) 
+          ? warning22.add(Duration(days: 1))
+          : warning22;
+      
+      await _localNotifications.zonedSchedule(
+        'attack_warning_22'.hashCode,
+        '⚠️ ボスが攻撃準備中！',
+        '残り2時間でタスクを完了して攻撃を回避しよう！',
+        tz.TZDateTime.from(nextWarning22, tz.local),
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'attack_warning',
+            '攻撃警告',
+            channelDescription: 'ボスの攻撃を事前に警告します',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time, // 毎日同じ時刻
+        payload: 'attack_warning_22',
+      );
+      
+      // 23:30の最終警告
+      final warning2330 = DateTime(now.year, now.month, now.day, 23, 30);
+      final nextWarning2330 = warning2330.isBefore(now) 
+          ? warning2330.add(Duration(days: 1))
+          : warning2330;
+      
+      await _localNotifications.zonedSchedule(
+        'attack_warning_2330'.hashCode,
+        '🚨 最終警告！',
+        '30分後にボスの攻撃！今ならまだ間に合う！',
+        tz.TZDateTime.from(nextWarning2330, tz.local),
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'attack_warning',
+            '攻撃警告',
+            channelDescription: 'ボスの攻撃を事前に警告します',
+            importance: Importance.max,
+            priority: Priority.max,
+            playSound: true,
+            enableVibration: true,
+            vibrationPattern: Int64List.fromList([0, 1000, 500, 1000]),
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+            sound: 'default',
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.time, // 毎日同じ時刻
+        payload: 'attack_warning_2330',
+      );
+      
+      print('攻撃警告通知をスケジュールしました: 22:00と23:30');
+    } catch (e) {
+      print('Error scheduling attack warnings: $e');
+    }
+  }
+  
   /// プレイヤー敗北通知
   static Future<void> showDefeatNotification() async {
     await showNotification(
